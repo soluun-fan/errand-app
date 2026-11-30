@@ -192,8 +192,14 @@ export function PinMap({
         <LocateButton label={t("map.myLocation")} busy={locating} onClick={locate} className="bottom-10 right-3" />
         <PlaceSearch
           onPick={(p) => {
-            changed.current({ lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6 });
+            // Google results only move the map; the pin is set where the person leaves it (moveend),
+            // so no Google position is stored as such (lib/google-places.ts)
+            if (p.source !== "google") changed.current({ lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6 });
             map.current?.flyTo({ center: [p.lng, p.lat], zoom: 17 });
+          }}
+          near={() => {
+            const c = map.current?.getCenter();
+            return c ? { lat: c.lat, lng: c.lng } : undefined;
           }}
         />
         {!value && (

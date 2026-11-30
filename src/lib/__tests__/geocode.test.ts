@@ -20,3 +20,18 @@ it("keeps places in Mongolia with a short name and where-it-is detail, no duplic
   expect(parsePhoton({ features: [{ geometry: { coordinates: [106.9, 47.9] }, properties: { osm_type: "N", osm_id: 9, name: "Сансар", district: "Бага Тойрог \u182a\u1820\u182d", city: "Улан-Батор" } }] }))
     .toEqual([{ id: "N9", name: "Сансар", detail: "Бага Тойрог, Улаанбаатар", lat: 47.9, lng: 106.9 }]);
 });
+
+it("ranks same-name places nearest-first around the map, keeping Photon's order between names", async () => {
+  const { rankNear } = await import("@/lib/geocode");
+  const r = (id: string, name: string, lat: number, lng: number) => ({ id, name, detail: "", lat, lng });
+  const centre = r("a", "CU", 47.918, 106.917); // ~7 km from Yarmag
+  const yarmag = r("b", "CU", 47.861, 106.831); // ~0.1 km
+  const zaisan = r("c", "cu", 47.885, 106.915); // ~6 km
+  const nomin = r("d", "Номин", 47.86, 106.83);
+  expect(rankNear([centre, nomin, zaisan, yarmag], { lat: 47.86, lng: 106.83 }).map((x) => x.id)).toEqual(["b", "c", "a", "d"]);
+});
+
+it("rounds the map centre to about 1 km before it is sent", async () => {
+  const { coarse } = await import("@/lib/geocode");
+  expect(coarse({ lat: 47.918634, lng: 106.917712 })).toEqual({ lat: 47.92, lng: 106.92 });
+});

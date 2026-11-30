@@ -1,12 +1,27 @@
 /**
  * Place search for the pin picker (2026-11-24, key-free): Photon by komoot, an OpenStreetMap-based
- * search service. Only the text the person types is sent — never their position or the task's pin
- * (results are biased toward central Ulaanbaatar with a fixed point). Limited to Mongolia.
+ * search service. Limited to Mongolia. Sent: the typed text and, since 2026-11-30, the area the map
+ * is showing rounded to ~1 km (owner's choice) — never the exact pin or the phone's GPS position.
+ * Photon's own location bias is weak (the city centre wins on name matches), so we ask for a wide
+ * batch and re-sort it ourselves: same-name places nearest-first (`rankNear`).
  */
 export const PHOTON_URL = "https://photon.komoot.io/api/";
 /** Mongolia's bounding box (west, south, east, north). */
 export const MONGOLIA_BBOX = [87.7, 41.5, 119.95, 52.2] as const;
 const UB = { lat: 47.9186, lng: 106.9177 };
+/** How many candidates to fetch before re-sorting, and how many to show. */
+const FETCH = 30;
+const SHOW = 6;
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+/** Rounds to 0.01° (~1.1 km north–south, ~0.75 km east–west in UB) so the exact spot never leaves the phone. */
+export function coarse(p: LatLng): LatLng {
+  return { lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 };
+}
 
 export interface PlaceResult {
   id: string;
@@ -16,6 +31,8 @@ export interface PlaceResult {
   detail: string;
   lat: number;
   lng: number;
+  /** Set for Google results: they only move the map; the pin saved is where the person leaves it. */
+  source?: "google";
 }
 
 interface PhotonFeature {
@@ -57,17 +74,52 @@ export function parsePhoton(body: unknown): PlaceResult[] {
   return out;
 }
 
-/** Search places by text (3+ characters). Throws on network errors so the UI can say so. */
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<PlaceResult[]> {
+/** Rough distance in km (equirectangular — plenty for sorting within a country). */
+function km(a: LatLng, b: LatLng): number {
+  const x = (b.lng - a.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot(x, b.lat - a.lat) * 111.32;
+}
+
+/**
+ * Keeps Photon's order between different names (it knows which name matches the text best) but puts
+ * places with the same name nearest-first, so "CU" lists the CU around the corner, not the city
+ * centre's. Groups are ordered by their first appearance. Pure, so it is unit-tested.
+ */
+export function rankNear(results: PlaceResult[], near: LatLng): PlaceResult[] {
+  const groups = new Map<string, PlaceResult[]>();
+  for (const r of results) {
+    const key = r.name.toLocaleLowerCase();
+    const g = groups.get(key);
+    if (g) g.push(r);
+    else groups.set(key, [r]);
+  }
+  return [...groups.values()].flatMap((g) => g.sort((a, b) => km(near, a) - km(near, b)));
+}
+
+/**
+ * Search places by text (3+ characters), ranked around `near` (the map's centre; coarsened here)
+ * or central UB when unknown, with addresses in the app's language. Throws on network errors.
+ */
+export async function searchPlaces(
+  query: string,
+  signal?: AbortSignal,
+  near?: LatLng,
+  locale: "mn" | "en" = "mn",
+): Promise<PlaceResult[]> {
   const q = query.replace(/\s+/g, " ").trim().slice(0, 100);
   if (q.length < 3) return [];
+  const at = near && Number.isFinite(near.lat) && Number.isFinite(near.lng) ? coarse(near) : UB;
   const url = new URL(PHOTON_URL);
   url.searchParams.set("q", q);
-  url.searchParams.set("limit", "8");
-  url.searchParams.set("lat", String(UB.lat));
-  url.searchParams.set("lon", String(UB.lng));
+  url.searchParams.set("limit", String(FETCH));
+  url.searchParams.set("lat", String(at.lat));
+  url.searchParams.set("lon", String(at.lng));
+  url.searchParams.set("zoom", "14");
+  // Without `lang`, Photon answers in the browser's language, so an English-language phone got
+  // "Peace Avenue" in the Mongolian app. "default" = the local (Mongolian) names.
+  url.searchParams.set("lang", locale === "en" ? "en" : "default");
   url.searchParams.set("bbox", MONGOLIA_BBOX.join(","));
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`search ${res.status}`);
-  return parsePhoton(await res.json()).slice(0, 6);
+  return rankNear(parsePhoton(await res.json()), at).slice(0, SHOW);
 }

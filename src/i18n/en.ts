@@ -1268,6 +1268,8 @@ export const en = {
     searchNone: "Nothing found. Move the map to the place instead.",
     searchFailed: "Search isn't working right now. Move the map to the place instead.",
     moveHint: "Move the map to put the pin on the place",
+    searchGoogle: "Not here? Search on Google",
+    searchGoogleBy: "Google Maps",
     failed: "The map couldn't load. Type the address instead — helpers will still see it.",
     pinTitle: "Pin on the map",
     pinSub: "Nearby helpers are found from this pin",
