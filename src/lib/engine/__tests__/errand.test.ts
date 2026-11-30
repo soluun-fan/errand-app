@@ -394,10 +394,22 @@ describe("cancellation", () => {
     w.do(id, { type: "accept" }, h1);
     w.pay(id);
     const d = w.get(id) as ErrandDeal;
-    const split = cancelSplit(d);
+    const split = cancelSplit(d, w.now);
     expect(split.helperFee + split.kept + split.refund).toBe(d.heldAmount);
     w.do(id, { type: "cancel" }, c1);
     expect(w.bal(ext("c1"))).toBe(-(split.helperFee + split.kept));
+  });
+
+  it("the sheet says free when the helper asked for more time, as the engine does", () => {
+    const w = new World();
+    const id = w.post({ fee: 10000 });
+    w.do(id, { type: "accept" }, h1);
+    w.pay(id);
+    w.do(id, { type: "need_time", minutes: 10 }, h1);
+    const d = w.get(id) as ErrandDeal;
+    expect(cancelSplit(d, w.now)).toEqual({ helperFee: 0, kept: 0, refund: d.heldAmount });
+    w.do(id, { type: "cancel" }, c1);
+    expect(w.bal(ext("c1"))).toBe(0);
   });
 
   it("customer cannot cancel once the helper has started", () => {

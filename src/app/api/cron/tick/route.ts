@@ -26,7 +26,8 @@ export async function GET(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   try {
-    const run = await withLease("tick", 120, () => runTick());
+    // the lease outlives one run (maxDuration 60 s) only a little: a run killed by the host blocks the next for seconds, not a minute
+    const run = await withLease("tick", 75, () => runTick());
     if (!run.ran) return Response.json({ skipped: "another tick is running" });
     await heartbeat("tick", { ok: true, result: run.result });
     return Response.json(run.result);

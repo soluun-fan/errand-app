@@ -644,7 +644,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
       {mine && deal.status === "in_progress" && (
         <DetailSection label={t("proof.title")}>
           <div className="flex flex-col gap-3">
-            {deal.itemBudget > 0 && deal.topUp?.status !== "declined" && (
+            {deal.itemBudget > 0 && deal.topUp?.status !== "declined" && deal.receiptAmount !== 0 && (
               <ProofUploader dealId={deal.id} kind="receipt" done={deal.receiptAmount !== null} />
             )}
             {deal.topUp?.status === "pending" && <Note tone="warn">{t("proof.waitTopUp")}</Note>}

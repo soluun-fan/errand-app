@@ -125,9 +125,13 @@ export function PostFlow({
   const [step, setStep] = useState(startStep);
   const heading = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(() => Date.now());
+  // a server error belongs to the draft it was about: once the person changes anything, it goes
+  const draftNow = useRef("");
+  const [errorFor, setErrorFor] = useState<string | null>(null);
   const [state, action] = useActionState<PostState, FormData>(async (previous, form) => {
     const result = await postTask(previous, form);
     if (result.step !== undefined) setStep(result.step);
+    setErrorFor(result.error ? draftNow.current : null);
     if (result.dealId) {
       try {
         localStorage.removeItem(draftKey);
@@ -139,6 +143,10 @@ export function PostFlow({
     return result;
   }, {});
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const draftKeyNow = JSON.stringify(d);
+  useEffect(() => {
+    draftNow.current = draftKeyNow;
+  }, [draftKeyNow]);
   /** A kind's "from" price on its card: "3,000₮-өөс" or, for hourly kinds, "6,000₮/цаг-аас". */
   const kindFrom = (c: CategoryId) => {
     const f = kindFromLabel(c, cfg);
@@ -690,7 +698,7 @@ export function PostFlow({
       )}
 
       <div className="sticky bottom-0 -mx-5 mt-auto flex flex-col gap-1.5 bg-canvas/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
-        {state.error && (
+        {state.error && errorFor === draftKeyNow && (
           <p role="alert" className="text-small text-danger">
             {state.error}
           </p>

@@ -452,7 +452,12 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
  * cancellation fee, the service fee we keep (tasks posted from 2026-11-27), and what is refunded.
  * The cancel sheet shows exactly these numbers.
  */
-export function cancelSplit(e: ErrandDeal): { helperFee: number; kept: number; refund: number } {
+export function cancelSplit(e: ErrandDeal, now: number): { helperFee: number; kept: number; refund: number } {
+  const all = { helperFee: 0, kept: 0, refund: e.heldAmount };
+  if (e.status !== "matched") return all; // before a match (or unpaid): everything back
+  if (e.payMode === "direct") return { helperFee: 0, kept: e.heldAmount, refund: 0 }; // fee-only: our fee is kept
+  // the helper is late, or asked for more time: free for the customer
+  if (helperLate(e, now) || (e.arriveExtendMinutes ?? 0) > 0) return all;
   const helperFee = Math.min(e.cancelFee, e.heldAmount);
   const kept = ruleOf(e, "keepFeeOnCancel") === 1 ? Math.min(e.serviceFee, e.heldAmount - helperFee) : 0;
   return { helperFee, kept, refund: e.heldAmount - helperFee - kept };
@@ -903,7 +908,7 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
             tx.ev("cancelled_after_delay", { helperId: d.helperId as string });
           } else if (d.status === "matched") {
             const helperId = d.helperId as string;
-            const { helperFee: fee, kept } = cancelSplit(d);
+            const { helperFee: fee, kept } = cancelSplit(d, ctx.now);
             tx.fromHold("cancel_fee", fee, payable(d.payeeOrgId ?? helperId));
             tx.ev("cancel_fee_paid", d.payeeOrgId ? { amount: fee, helperId, orgId: d.payeeOrgId } : { amount: fee, helperId });
             if (kept > 0) {
@@ -994,6 +999,8 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       requireAssignedHelper(ctx, e);
       requireStatus(e, "record a receipt for", "in_progress");
       if (e.itemBudget === 0) fail("INVALID_INPUT", "This task has no item budget");
+      // 0 means the customer paid the shop themselves (customer_paid_shop): nothing may be repaid on top
+      if (e.receiptAmount === 0) fail("ILLEGAL_TRANSITION", "The customer paid the shop; there is no receipt to repay");
       assertMoney(cmd.amount, "receipt amount");
       e.receiptAmount = cmd.amount;
       tx.ev("receipt_recorded", { amount: cmd.amount });

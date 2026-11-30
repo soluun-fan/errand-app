@@ -4,7 +4,7 @@ import { DbError, isDealConflict, loadDeal, runCommand } from "@/lib/db/deals";
 import { dealFromRow, type DealRow } from "@/lib/db/mapping";
 import { distanceKm } from "@/lib/dispatch/plan";
 import { helperStart } from "@/lib/maps";
-import { LAUNCH_CATEGORIES, categoryTrust, dueCommand, invitedOnly, type CategoryId, type Deal, type ErrandDeal } from "@/lib/engine";
+import { LAUNCH_CATEGORIES, categoryTrust, dueCommand, invitedOnly, ruleOf, type CategoryId, type Deal, type ErrandDeal } from "@/lib/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const SYSTEM = { kind: "system" } as const;
@@ -12,16 +12,20 @@ const SYSTEM = { kind: "system" } as const;
 /** wire's hosted checkout lives about 10 minutes after it is created. */
 const CHECKOUT_LIFE_MS = 10 * 60_000;
 
-/** Is a wire checkout for this task still open (created within its lifetime, not yet settled)? */
-async function checkoutStillOpen(dealId: string, now: number): Promise<boolean> {
-  const { count } = await createAdminClient()
+/**
+ * Is a wire checkout for this task still open (created within its lifetime, not yet settled)?
+ * Only one started before the deadline counts, so tapping Pay again later can't stretch the window.
+ */
+async function checkoutStillOpen(dealId: string, now: number, deadline: number | null): Promise<boolean> {
+  let q = createAdminClient()
     .from("provider_payments")
     .select("id", { count: "exact", head: true })
     .eq("deal_id", dealId)
     .eq("provider", "wire")
     .eq("status", "pending")
-    .gte("created_at", new Date(now - CHECKOUT_LIFE_MS).toISOString())
-    .throwOnError();
+    .gte("created_at", new Date(now - CHECKOUT_LIFE_MS).toISOString());
+  if (deadline !== null) q = q.lt("created_at", new Date(deadline).toISOString());
+  const { count } = await q.throwOnError();
   return (count ?? 0) > 0;
 }
 
@@ -33,7 +37,11 @@ async function checkoutStillOpen(dealId: string, now: number): Promise<boolean> 
 async function settle(deal: Deal, now = Date.now()): Promise<Deal> {
   const cmd = dueCommand(deal, now);
   if (!cmd) return deal;
-  if (cmd.type === "expire" && deal.status === "awaiting_payment" && (await checkoutStillOpen(deal.id, now))) {
+  // a checkout opened in time (the first payment, or an extra-money request) may be paid right now
+  const paying =
+    (cmd.type === "expire" && deal.status === "awaiting_payment") || (cmd.type === "lapse_topup" && deal.status === "in_progress");
+  const before = cmd.type === "expire" && deal.type === "errand" ? deal.payBy : cmd.type === "lapse_topup" && deal.type === "errand" && deal.topUp ? deal.topUp.at + ruleOf(deal, "topUpWaitMinutes") * 60_000 : null;
+  if (paying && (await checkoutStillOpen(deal.id, now, before))) {
     // The customer opened wire's checkout before the window closed and may be paying right now.
     // Ask wire first (a payment books the task); otherwise wait for that checkout to run out
     // rather than expire, take the money, and refund it as "too late".

@@ -270,9 +270,13 @@ export async function runAutoPayouts(): Promise<number> {
   const rules = await getRules();
   const { data, error } = await createAdminClient().rpc("due_auto_payouts", { p_days: rules.autoPayoutDays });
   if (error) throw new Error(error.message);
+  const due = ((data ?? []) as { helper_id: string }[]).map((r) => r.helper_id);
+  if (!due.length) return 0;
+  // earnings of an organisation (company jobs) are not paid out this way: only people, never retried each tick
+  const { data: people } = await createAdminClient().from("profiles").select("id").in("id", due).throwOnError();
   let n = 0;
-  for (const r of (data ?? []) as { helper_id: string }[]) {
-    const out = await requestWithdrawal(r.helper_id, true);
+  for (const { id } of (people ?? []) as { id: string }[]) {
+    const out = await requestWithdrawal(id, true);
     if (out.ok) n++;
   }
   return n;

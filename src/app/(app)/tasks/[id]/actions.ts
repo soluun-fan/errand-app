@@ -68,6 +68,8 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         const what = form.get("what") === "topup" ? "topup" : form.get("what") === "price" ? "price" : "first";
         const need = paymentFor(deal, what);
         if (!need) return { error: t("error.changed") };
+        // the payment window has closed (the match lapses at the next check): no new checkout
+        if (what === "first" && deal.payBy !== null && Date.now() >= deal.payBy) return { error: t("pay.windowClosed") };
         const blocked = await payinBlock(deal.id, viewer.profile.id, need.amount);
         if (blocked) return { error: await payinMessage(blocked, t) };
         const h = await headers();
@@ -76,6 +78,12 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         try {
           url = await startWirePayment(deal, origin, what);
         } catch (e) {
+          // a checkout found already paid books the task while failing here: show it as paid, not "unavailable"
+          const after = await loadDeal(db, dealId);
+          if (after?.type === "errand" && !paymentFor(after, what)) {
+            refresh();
+            return { done: true };
+          }
           console.error("wire payment start failed", e);
           return { error: t("pay.unavailable") };
         }

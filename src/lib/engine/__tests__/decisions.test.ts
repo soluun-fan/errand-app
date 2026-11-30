@@ -161,6 +161,13 @@ describe("receipt over budget → top-up", () => {
     expect(w.bal(ext("c1"))).toBe(-60000 + 50000); // the item money back in full
   });
 
+  it("after the customer paid the shop, no receipt can be repaid on top", () => {
+    const w = new World();
+    const id = inProgress(w);
+    w.do(id, { type: "customer_paid_shop" }, h1);
+    w.reject(id, { type: "record_receipt", amount: 30000 }, h1, "ILLEGAL_TRANSITION");
+  });
+
   it("an over-budget request can turn into the customer paying the shop instead", () => {
     const w = new World();
     const id = inProgress(w);

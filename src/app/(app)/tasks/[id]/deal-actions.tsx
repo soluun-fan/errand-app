@@ -173,7 +173,7 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
           );
           break;
         }
-        const cancel = cancelSplit(deal);
+        const cancel = cancelSplit(deal, serverNow);
         secondary.push(
           <ConfirmSheet
             key="cancel"
