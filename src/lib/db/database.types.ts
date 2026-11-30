@@ -2098,8 +2098,8 @@ export type Database = {
           chat_retention_days: number;
           settle_hours: number;
           absent_grace_minutes: number;
-          top_up_wait_minutes: number;
           max_delay_minutes: number;
+          top_up_wait_minutes: number;
         };
         Insert: {
           id?: boolean;
@@ -2149,8 +2149,8 @@ export type Database = {
           chat_retention_days?: number;
           settle_hours?: number;
           absent_grace_minutes?: number;
-          top_up_wait_minutes?: number;
           max_delay_minutes?: number;
+          top_up_wait_minutes?: number;
         };
         Update: {
           id?: boolean;
@@ -2200,8 +2200,8 @@ export type Database = {
           chat_retention_days?: number;
           settle_hours?: number;
           absent_grace_minutes?: number;
-          top_up_wait_minutes?: number;
           max_delay_minutes?: number;
+          top_up_wait_minutes?: number;
         };
         Relationships: [
           {
@@ -2238,13 +2238,13 @@ export type Database = {
           extra_task_fee: number;
           suggest_bps: number;
           max_job_total: number;
-          max_item_budget: number;
           service_fee_bps: number;
           service_fee_min: number;
           service_fee_max: number;
           first_task_free: boolean;
           night_start_hour: number;
           night_end_hour: number;
+          max_item_budget: number;
         };
         Insert: {
           id?: boolean;
@@ -2270,13 +2270,13 @@ export type Database = {
           extra_task_fee?: number;
           suggest_bps?: number;
           max_job_total?: number;
-          max_item_budget?: number;
           service_fee_bps?: number;
           service_fee_min?: number;
           service_fee_max?: number;
           first_task_free?: boolean;
           night_start_hour?: number;
           night_end_hour?: number;
+          max_item_budget?: number;
         };
         Update: {
           id?: boolean;
@@ -2302,13 +2302,13 @@ export type Database = {
           extra_task_fee?: number;
           suggest_bps?: number;
           max_job_total?: number;
-          max_item_budget?: number;
           service_fee_bps?: number;
           service_fee_min?: number;
           service_fee_max?: number;
           first_task_free?: boolean;
           night_start_hour?: number;
           night_end_hour?: number;
+          max_item_budget?: number;
         };
         Relationships: [
           {
@@ -2364,7 +2364,6 @@ export type Database = {
           deleted_at: string | null;
           age_confirmed_at: string | null;
           test_helper: boolean;
-          desktop_ok: boolean;
           desktop_work_enabled: boolean;
           customer_rating_sum: number;
           customer_rating_count: number;
@@ -2372,6 +2371,7 @@ export type Database = {
           transport: string[];
           age_band: number | null;
           show_age_band: boolean;
+          desktop_ok: boolean;
         };
         Insert: {
           id: string;
@@ -2416,7 +2416,6 @@ export type Database = {
           deleted_at?: string | null;
           age_confirmed_at?: string | null;
           test_helper?: boolean;
-          desktop_ok?: boolean;
           desktop_work_enabled?: boolean;
           customer_rating_sum?: number;
           customer_rating_count?: number;
@@ -2424,6 +2423,7 @@ export type Database = {
           transport?: string[];
           age_band?: number | null;
           show_age_band?: boolean;
+          desktop_ok?: boolean;
         };
         Update: {
           id?: string;
@@ -2468,7 +2468,6 @@ export type Database = {
           deleted_at?: string | null;
           age_confirmed_at?: string | null;
           test_helper?: boolean;
-          desktop_ok?: boolean;
           desktop_work_enabled?: boolean;
           customer_rating_sum?: number;
           customer_rating_count?: number;
@@ -2476,6 +2475,7 @@ export type Database = {
           transport?: string[];
           age_band?: number | null;
           show_age_band?: boolean;
+          desktop_ok?: boolean;
         };
         Relationships: [];
       };
@@ -3902,7 +3902,7 @@ export type Database = {
       };
       wire_refund_work: {
         Args: {
-          p_limit?: number;
+          p_limit?: number | null;
         };
         Returns: string[];
       };
