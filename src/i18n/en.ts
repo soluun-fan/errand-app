@@ -203,6 +203,26 @@ export const en = {
     task: "Task",
     job: "Job",
   },
+  live: {
+    label: "Live now",
+    open: "Open task",
+    back: "Back to your task",
+    arrives: "Arrives by {time}",
+    arriveBy: "Arrive and start by {time}",
+    lateHint: "Open the task to see what you can do",
+    cust: {
+      matched: "{helper} is getting ready to come",
+      onWay: "{helper} is on the way",
+      late: "{helper} is running late",
+      working: "{helper} is working on it",
+    },
+    helper: {
+      matched: "Head to the job",
+      onWay: "You're on your way",
+      late: "You're late",
+      working: "You're on this job",
+    },
+  },
   tabs: {
     navigation: "Main navigation",
     post: "Post",

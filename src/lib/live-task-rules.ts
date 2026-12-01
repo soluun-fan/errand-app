@@ -1,0 +1,28 @@
+import { arriveBy, helperLate, type ErrandDeal } from "@/lib/engine";
+
+/**
+ * "Live" = a helper is chosen and paid for and the job is happening (owner, 2026-12-01: while a task
+ * is ongoing it becomes the focus of the app on both sides, like a navigation screen). Before that
+ * (finding a helper, paying) and after it (checking, disputes) the to-do card leads instead.
+ */
+export const LIVE_STATUSES = ["matched", "in_progress"] as const;
+
+export const isLive = (d: Pick<ErrandDeal, "status" | "helperId">) =>
+  d.helperId !== null && (LIVE_STATUSES as readonly string[]).includes(d.status);
+
+/** The one task to put first: a job under way beats one not started; then the soonest arrive-by. */
+export function pickLive<D extends ErrandDeal>(deals: readonly D[]): D | null {
+  const live = deals.filter(isLive);
+  const rank = (d: D) => (d.status === "in_progress" ? 0 : 1);
+  const by = (d: D) => arriveBy(d) ?? Number.MAX_SAFE_INTEGER;
+  return [...live].sort((a, b) => rank(a) - rank(b) || by(a) - by(b))[0] ?? null;
+}
+
+export type LiveLine = "matched" | "onWay" | "late" | "working";
+
+/** Which sentence describes the job right now (the same for both sides, said from each side). */
+export function liveLine(d: ErrandDeal, now: number): LiveLine {
+  if (d.status === "in_progress") return "working";
+  if (helperLate(d, now)) return "late";
+  return d.enRouteAt ? "onWay" : "matched";
+}

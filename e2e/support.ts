@@ -26,15 +26,38 @@ type Cookie = { name: string; value: string; domain: string; path: string };
 const sessions = new Map<string, Cookie[]>();
 
 /** Signs in through the real phone-OTP flow (code read from the dev outbox) and puts the session cookie in the browser. */
+/**
+ * Opening Home / Jobs while a task is live jumps to that task once per session (2026-12-01). Demo
+ * accounts on staging can have live jobs left over, so a test that is about the tab itself turns
+ * the jump off for its browser (marks every task as already opened). Test-only; the app is unchanged.
+ */
+export async function skipLiveLaunch(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      return key.startsWith("live-opened:") ? "1" : get.call(this, key);
+    };
+  });
+}
+
 export async function loginAs(context: BrowserContext, phone: string, opts: { fresh?: boolean; mode?: AppMode } = {}): Promise<void> {
   // demo accounts have finished registration (current Terms / Privacy / Helper agreement); a
   // `fresh` account goes through it in the browser (onboarding.spec.ts)
   if (!opts.fresh) {
-    const { data: p } = await db.from("profiles").select("id, age_confirmed_at").eq("phone", phone).maybeSingle<{ id: string; age_confirmed_at: string | null }>();
+    const { data: p } = await db
+      .from("profiles")
+      .select("id, age_confirmed_at")
+      .eq("phone", phone)
+      .maybeSingle<{ id: string; age_confirmed_at: string | null }>();
     if (p) {
       await db
         .from("profiles")
-        .update({ age_confirmed_at: p.age_confirmed_at ?? new Date().toISOString(), terms_version: LEGAL_VERSIONS.terms, privacy_version: LEGAL_VERSIONS.privacy, helper_terms_version: LEGAL_VERSIONS.helper })
+        .update({
+          age_confirmed_at: p.age_confirmed_at ?? new Date().toISOString(),
+          terms_version: LEGAL_VERSIONS.terms,
+          privacy_version: LEGAL_VERSIONS.privacy,
+          helper_terms_version: LEGAL_VERSIONS.helper,
+        })
         .eq("id", p.id);
     }
   }
@@ -94,7 +117,8 @@ async function signIn(phone: string): Promise<Cookie[]> {
   const value = "base64-" + Buffer.from(JSON.stringify(data.session)).toString("base64url");
   const name = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
   const chunks: Cookie[] = [];
-  for (let i = 0; i * 3180 < value.length; i++) chunks.push({ name: `${name}.${i}`, value: value.slice(i * 3180, (i + 1) * 3180), domain: "localhost", path: "/" });
+  for (let i = 0; i * 3180 < value.length; i++)
+    chunks.push({ name: `${name}.${i}`, value: value.slice(i * 3180, (i + 1) * 3180), domain: "localhost", path: "/" });
   return chunks;
 }
 
@@ -115,7 +139,11 @@ export async function closeDeal(id: string): Promise<void> {
   const d = await errand(id).catch(() => null);
   if (!d) return;
   const actor = async (userId: string | null) => {
-    const { data } = await db.from("profiles").select("*").eq("id", userId ?? "").single<ProfileRow>();
+    const { data } = await db
+      .from("profiles")
+      .select("*")
+      .eq("id", userId ?? "")
+      .single<ProfileRow>();
     return data ? actorFromProfile(data, Date.now()) : null;
   };
   try {
@@ -125,7 +153,10 @@ export async function closeDeal(id: string): Promise<void> {
     } else if (d.status === "in_progress") {
       const h = await actor(d.helperId);
       if (h && !d.absentAt) await runCommand(db, id, { type: "customer_absent" }, h);
-      await db.from("deals").update({ absent_at: new Date(Date.now() - 3_600_000).toISOString() }).eq("id", id);
+      await db
+        .from("deals")
+        .update({ absent_at: new Date(Date.now() - 3_600_000).toISOString() })
+        .eq("id", id);
       await runCommand(db, id, { type: "absent_cancel" }, { kind: "system" });
     } else if (d.status === "check") {
       const c = await actor(d.customerId);
@@ -138,7 +169,11 @@ export async function closeDeal(id: string): Promise<void> {
 
 /** Every "[verify]" task still running from an earlier (interrupted) run. */
 export async function closeLeftovers(): Promise<number> {
-  const { data } = await db.from("deals").select("id").like("title", "[verify]%").in("status", ["open", "awaiting_payment", "matched", "in_progress", "check"]);
+  const { data } = await db
+    .from("deals")
+    .select("id")
+    .like("title", "[verify]%")
+    .in("status", ["open", "awaiting_payment", "matched", "in_progress", "check"]);
   for (const r of data ?? []) await closeDeal(r.id as string);
   return data?.length ?? 0;
 }

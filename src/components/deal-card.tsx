@@ -9,7 +9,7 @@ import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { StatusBadge } from "./status-badge";
 
 /** How far along a task is, for the live card's bar. */
-const PROGRESS: Record<ErrandDeal["status"], number> = {
+export const PROGRESS: Record<ErrandDeal["status"], number> = {
   open: 0.15,
   awaiting_payment: 0.3,
   matched: 0.45,
@@ -45,7 +45,10 @@ export function DealCard({
   const when = deal.scheduledAt ? fmtDateTime(deal.scheduledAt, locale) : fmtDateTime(deal.createdAt, locale);
   if (row) {
     const link = (
-      <Link href={`/tasks/${deal.id}`} className={`press flex items-center gap-3 py-3 ${rowAction ? "" : "border-b border-line last:border-b-0"}`}>
+      <Link
+        href={`/tasks/${deal.id}`}
+        className={`press flex items-center gap-3 py-3 ${rowAction ? "" : "border-b border-line last:border-b-0"}`}
+      >
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- signed / public storage URL
           <img src={thumb} alt="" loading="lazy" className="h-11 w-11 flex-none rounded-input bg-fill object-cover" />
@@ -86,7 +89,12 @@ export function DealCard({
       </span>
       <span className="flex items-center gap-1.5 text-meta text-white/75">
         <CategoryIcon id={deal.category} size={14} />
-        {t(`categoryShort.${deal.category}`)} · {deal.scheduledAt ? when : deal.mode === "schedule" && deal.matchBy ? t("task.whenFlexibleUntil", { time: fmtDateTime(deal.matchBy, locale) }) : t("task.whenNow")}
+        {t(`categoryShort.${deal.category}`)} ·{" "}
+        {deal.scheduledAt
+          ? when
+          : deal.mode === "schedule" && deal.matchBy
+            ? t("task.whenFlexibleUntil", { time: fmtDateTime(deal.matchBy, locale) })
+            : t("task.whenNow")}
         {deal.status === "open" && deal.mode === "schedule" ? ` · ${t("deal.offers", { n: offerCount, max: deal.maxApplicants })}` : ""}
       </span>
     </Link>

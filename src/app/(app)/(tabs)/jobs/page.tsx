@@ -13,8 +13,27 @@ import { Avatar, Card, SegmentedLinks, btn, chipClass } from "@/components/ui";
 import type { Locale, T } from "@/i18n";
 import { getLocale, getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
-import { browseOpenDeals, getPresence, listMyJobs, listMyTasks, myApplications, myOffers, nearbyFeed, type BoardSort, type JobListItem } from "@/lib/deals/queries";
-import { LAUNCH_CATEGORIES, OPEN_CATEGORIES, TERMINAL_STATUSES, categoryConfig, errandSplit, invitedOnly, type CategoryId, type ErrandDeal } from "@/lib/engine";
+import {
+  browseOpenDeals,
+  getPresence,
+  listMyJobs,
+  listMyTasks,
+  myApplications,
+  myOffers,
+  nearbyFeed,
+  type BoardSort,
+  type JobListItem,
+} from "@/lib/deals/queries";
+import {
+  LAUNCH_CATEGORIES,
+  OPEN_CATEGORIES,
+  TERMINAL_STATUSES,
+  categoryConfig,
+  errandSplit,
+  invitedOnly,
+  type CategoryId,
+  type ErrandDeal,
+} from "@/lib/engine";
 import { fmtDateTime, fmtDuration, fmtMoney } from "@/lib/format";
 import { TaskMap, type MapMarker } from "@/components/task-map";
 import { busyAreas } from "@/lib/busy-areas";
@@ -27,6 +46,9 @@ import { firstPhotoUrls } from "@/lib/task-photos";
 import { kindCovers } from "@/lib/covers";
 import { canUseUnverifiedHelperTest, isActiveTestHelper, unverifiedHelpersTestMode } from "@/lib/helper-test-mode";
 import { titled } from "@/lib/page-title";
+import { LivePanel } from "@/components/live-panel";
+import { LiveLaunch } from "@/components/live-bar";
+import { livePanelExtras, liveTaskFor } from "@/lib/live-task";
 
 export const generateMetadata = titled("tabs.jobs");
 
@@ -49,13 +71,31 @@ const earn = (d: ErrandDeal) =>
 type Pic = { url: string; example: boolean } | null;
 type Pics = { own: Map<string, string>; covers: Map<CategoryId, string> };
 const picOf = (d: ErrandDeal, p: Pics): Pic =>
-  p.own.get(d.id) ? { url: p.own.get(d.id) as string, example: false } : p.covers.get(d.category) ? { url: p.covers.get(d.category) as string, example: true } : null;
+  p.own.get(d.id)
+    ? { url: p.own.get(d.id) as string, example: false }
+    : p.covers.get(d.category)
+      ? { url: p.covers.get(d.category) as string, example: true }
+      : null;
 async function loadPics(items: readonly JobListItem[]): Promise<Pics> {
   const [own, covers] = await Promise.all([firstPhotoUrls(items.map((i) => i.deal.id)), kindCovers()]);
   return { own, covers };
 }
 
-function JobRow({ item, t, now = 0, locale = "mn", mine, pic = null }: { item: JobListItem; t: T; now?: number; locale?: Locale; mine?: readonly CategoryId[]; pic?: Pic }) {
+function JobRow({
+  item,
+  t,
+  now = 0,
+  locale = "mn",
+  mine,
+  pic = null,
+}: {
+  item: JobListItem;
+  t: T;
+  now?: number;
+  locale?: Locale;
+  mine?: readonly CategoryId[];
+  pic?: Pic;
+}) {
   const d = item.deal;
   const outside = mine !== undefined && !mine.includes(d.category);
   const full = d.offers.length >= d.maxApplicants;
@@ -71,7 +111,11 @@ function JobRow({ item, t, now = 0, locale = "mn", mine, pic = null }: { item: J
         {d.status === "open" && d.invite && invitedOnly(d, now) !== null ? (
           <span className={`${tag} bg-brand text-white`}>{t("invite.badge")}</span>
         ) : (
-          d.status === "open" && <span className={`${tag} ${full ? "bg-fill text-ink-2" : "bg-brand-bg text-brand-ink"}`}>{full ? t("job.full") : t("job.available")}</span>
+          d.status === "open" && (
+            <span className={`${tag} ${full ? "bg-fill text-ink-2" : "bg-brand-bg text-brand-ink"}`}>
+              {full ? t("job.full") : t("job.available")}
+            </span>
+          )
         )}
         {item.customerVerified && (
           <span className={`${tag} bg-held-bg text-held`}>
@@ -93,7 +137,9 @@ function JobRow({ item, t, now = 0, locale = "mn", mine, pic = null }: { item: J
           </span>
         )}
         {/* who pays the shop, said before accepting (2026-11-27): a helper without cash picks the second kind */}
-        {d.itemBudget > 0 && <span className={`${tag} bg-warn-bg text-warn`}>{t("job.buysItems", { amount: fmtMoney(d.itemBudget) })}</span>}
+        {d.itemBudget > 0 && (
+          <span className={`${tag} bg-warn-bg text-warn`}>{t("job.buysItems", { amount: fmtMoney(d.itemBudget) })}</span>
+        )}
         {d.itemBudget === 0 && categoryConfig(d.category).items && d.category !== "deliver" && (
           <span className={`${tag} bg-held-bg text-held`}>{t("job.shopPaysCustomer")}</span>
         )}
@@ -112,7 +158,10 @@ function JobRow({ item, t, now = 0, locale = "mn", mine, pic = null }: { item: J
             {d.scheduledAt || (d.mode === "schedule" && d.matchBy) ? (
               <span className="flex items-center gap-1.5">
                 <CalendarClock aria-hidden size={14} className="flex-none" />
-                {d.scheduledAt ? fmtDateTime(d.scheduledAt, locale) : t("task.whenFlexibleUntil", { time: fmtDateTime(d.matchBy as number, locale) })} · {dur}
+                {d.scheduledAt
+                  ? fmtDateTime(d.scheduledAt, locale)
+                  : t("task.whenFlexibleUntil", { time: fmtDateTime(d.matchBy as number, locale) })}{" "}
+                · {dur}
               </span>
             ) : (
               <span className="flex items-center gap-1.5">
@@ -133,7 +182,9 @@ function JobRow({ item, t, now = 0, locale = "mn", mine, pic = null }: { item: J
           <span className="text-meta font-medium text-ink-2">{t("job.feeLabel")}</span>
           <span className="text-title-lg font-extrabold leading-tight tabular-nums text-brand-ink">{fmtMoney(earn(d))}</span>
         </span>
-        {d.offers.length > 0 && <span className="pb-0.5 text-meta font-semibold text-route">{t("job.applicants", { n: d.offers.length })}</span>}
+        {d.offers.length > 0 && (
+          <span className="pb-0.5 text-meta font-semibold text-route">{t("job.applicants", { n: d.offers.length })}</span>
+        )}
       </span>
     </Link>
   );
@@ -145,7 +196,11 @@ function Thumb({ pic, t }: { pic: NonNullable<Pic>; t: T }) {
     <span className="relative h-[88px] w-[88px] flex-none overflow-hidden rounded-input bg-fill">
       {/* eslint-disable-next-line @next/next/no-img-element -- signed / public storage URL */}
       <img src={pic.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-      {pic.example && <span className="absolute inset-x-0 bottom-0 bg-ink/60 px-1 py-0.5 text-center text-tiny font-medium text-white">{t("job.examplePic")}</span>}
+      {pic.example && (
+        <span className="absolute inset-x-0 bottom-0 bg-ink/60 px-1 py-0.5 text-center text-tiny font-medium text-white">
+          {t("job.examplePic")}
+        </span>
+      )}
     </span>
   );
 }
@@ -155,7 +210,14 @@ function Thumb({ pic, t }: { pic: NonNullable<Pic>; t: T }) {
  * everyone else sees the verification checklist (UI-FLOWS H1) with honest statuses.
  */
 /** "Бүх ажил": every open post in the city, with category + sort filters (links, so it works without JS). */
-async function Board({ sp, viewerId, from, mine, t, locale }: {
+async function Board({
+  sp,
+  viewerId,
+  from,
+  mine,
+  t,
+  locale,
+}: {
   sp: { cat?: string | string[]; sort?: string | string[]; when?: string | string[]; meet?: string | string[]; idok?: string | string[] };
   viewerId: string;
   from: { lat: number; lng: number } | null;
@@ -206,7 +268,12 @@ async function Board({ sp, viewerId, from, mine, t, locale }: {
       </nav>
       <nav aria-label={t("job.sort")} className="-mx-5 flex items-center gap-2 overflow-x-auto px-5">
         {(["now", "later"] as const).map((w) => (
-          <Link key={w} href={href({ when: when === w ? undefined : w })} aria-current={when === w ? "page" : undefined} className={chipClass(when === w)}>
+          <Link
+            key={w}
+            href={href({ when: when === w ? undefined : w })}
+            aria-current={when === w ? "page" : undefined}
+            className={chipClass(when === w)}
+          >
             {w === "now" ? <Zap aria-hidden size={14} /> : <CalendarClock aria-hidden size={14} />} {t(`job.when_${w}`)}
           </Link>
         ))}
@@ -274,7 +341,15 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   // a helper who also posted tasks must still see what those wait for (pay, confirm the finished
   // job…) without switching to customer mode — 2026-11-27: a finished job sat unconfirmed for this
   const [helperItems, ownTasks] = await Promise.all([helperTodos(viewer), listMyTasks(profile.id)]);
-  const todos = [...(await customerTodos(profile.id, ownTasks.map((x) => x.deal))).filter((x) => x.urgent), ...helperItems];
+  const todos = [
+    ...(
+      await customerTodos(
+        profile.id,
+        ownTasks.map((x) => x.deal),
+      )
+    ).filter((x) => x.urgent),
+    ...helperItems,
+  ];
   if (actor.helperApproved) {
     const now = Date.now();
     const [presence, offersAll, nearby, mine, applied, busy] = await Promise.all([
@@ -292,10 +367,20 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     const from = presence?.lat != null && presence.lng != null ? { lat: presence.lat, lng: presence.lng } : null;
     const offered = new Set([...offers.map((o) => o.deal.id), ...appliedIds]);
     const feed = nearby.filter((n) => !offered.has(n.deal.id));
-    const active = mine.filter((d) => !TERMINAL_STATUSES.includes(d.status));
+    // the job under way leads the screen like a navigation view (2026-12-01); other active ones stay rows
+    const live = await liveTaskFor(profile.id, "helper");
+    const liveExtras = live ? await livePanelExtras(live, profile.id) : null;
+    const active = mine.filter((d) => !TERMINAL_STATUSES.includes(d.status) && d.id !== live?.deal.id);
     const pics = await loadPics([...applied, ...offers, ...feed]);
     return (
       <>
+        {/* a job under way takes the first screen, before the page title (2026-12-01) */}
+        {live && liveExtras && (
+          <>
+            <LiveLaunch href={live.href} dealId={live.deal.id} />
+            <LivePanel live={live} extras={liveExtras} t={t} serverNow={now} />
+          </>
+        )}
         {pageHeader(
           <a
             href="#online"
@@ -311,11 +396,17 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
           <section className="flex flex-col gap-2">
             <h2 className="font-bold">{t("job.activeTitle")}</h2>
             {active.map((d) => (
-              <Link key={d.id} href={`/jobs/${d.id}`} className="press grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-card bg-bg p-3 shadow-card">
+              <Link
+                key={d.id}
+                href={`/jobs/${d.id}`}
+                className="press grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-card bg-bg p-3 shadow-card"
+              >
                 <CategoryIcon id={d.category} tile size={20} />
                 <span className="min-w-0 break-words text-title font-semibold">{d.title}</span>
                 <ChevronRight aria-hidden size={18} className="flex-none text-ink-2" />
-                <div className="col-start-2 -mt-1.5"><StatusBadge status={d.status} t={t} helper /></div>
+                <div className="col-start-2 -mt-1.5">
+                  <StatusBadge status={d.status} t={t} helper />
+                </div>
               </Link>
             ))}
           </section>
@@ -333,7 +424,11 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
         <TodoCard items={todos} t={t} />
         {/* a phone with notifications and location on, or no work (owner, 2026-11-18) */}
         <div id="online" className="scroll-mt-20">
-          <WorkReady enforce={!online && !(await deviceCheckBypassed(profile))} computerOk={await computerAllowed(profile.id)} positionSaved={await computerPositionFresh(profile.id)}>
+          <WorkReady
+            enforce={!online && !(await deviceCheckBypassed(profile))}
+            computerOk={await computerAllowed(profile.id)}
+            positionSaved={await computerPositionFresh(profile.id)}
+          >
             <OnlineCard online={online} radiusKm={presence?.radiusKm ?? 3} />
           </WorkReady>
         </div>
@@ -346,7 +441,6 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
           </section>
         )}
 
-
         <SegmentedLinks
           current={view}
           items={[
@@ -358,7 +452,14 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
           <Board sp={sp} viewerId={profile.id} from={from} mine={actor.categories ?? []} t={t} locale={locale} />
         ) : (
           <section className="flex flex-col gap-2">
-            <TaskMap markers={[...busy.map((c) => ({ lat: c.lat, lng: c.lng, kind: "busy" as const, label: String(c.count) })), ...jobPins([...offers, ...applied, ...feed])]} showMe className="h-64" />
+            <TaskMap
+              markers={[
+                ...busy.map((c) => ({ lat: c.lat, lng: c.lng, kind: "busy" as const, label: String(c.count) })),
+                ...jobPins([...offers, ...applied, ...feed]),
+              ]}
+              showMe
+              className="h-64"
+            />
             {busy.length > 0 && <p className="text-meta text-ink-2">{t("job.busyLegend")}</p>}
             {feed.length === 0 ? (
               <p className="text-body text-ink-2">
@@ -430,7 +531,9 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                 <Link href="/helper/apply" className="press flex min-h-12 items-center justify-between gap-3">
                   <span className="text-body">{label}</span>
                   {/* needed → one clear button to the form (not a grey label you can't act on) */}
-                  <span className="flex-none whitespace-nowrap rounded-full bg-brand px-3 py-1.5 text-meta font-bold text-white">{t("helper.stepGo")} ›</span>
+                  <span className="flex-none whitespace-nowrap rounded-full bg-brand px-3 py-1.5 text-meta font-bold text-white">
+                    {t("helper.stepGo")} ›
+                  </span>
                 </Link>
               ) : (
                 <span className="flex min-h-12 items-center justify-between gap-3">

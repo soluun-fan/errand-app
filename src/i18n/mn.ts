@@ -203,6 +203,26 @@ export const mn: Messages = {
     task: "Даалгавар",
     job: "Ажил",
   },
+  live: {
+    label: "Яг одоо",
+    open: "Даалгаврыг нээх",
+    back: "Даалгавар руугаа буцах",
+    arrives: "{time} гэхэд ирнэ",
+    arriveBy: "{time} гэхэд очиж эхлүүлнэ үү",
+    lateHint: "Юу хийж болохыг даалгавраас харна уу",
+    cust: {
+      matched: "{helper} ирэхээр бэлдэж байна",
+      onWay: "{helper} замдаа явж байна",
+      late: "{helper} хоцорч байна",
+      working: "{helper} ажиллаж байна",
+    },
+    helper: {
+      matched: "Ажил руугаа явна уу",
+      onWay: "Та замдаа явж байна",
+      late: "Та хоцорч байна",
+      working: "Та энэ ажлыг хийж байна",
+    },
+  },
   tabs: {
     navigation: "Үндсэн цэс",
     post: "Захиалах",

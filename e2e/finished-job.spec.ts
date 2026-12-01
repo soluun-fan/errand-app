@@ -3,7 +3,7 @@ import { insertDeal, runCommand } from "@/lib/db/deals";
 import { actorFromProfile } from "@/lib/db/mapping";
 import { amountDue, createErrand } from "@/lib/engine";
 import { pricingConfig } from "@/lib/pricing";
-import { NAMES, PHONES, cancelIfOpen, db, errand, ledgerClean, loginAs, profile, watchErrors } from "./support";
+import { NAMES, PHONES, cancelIfOpen, db, errand, ledgerClean, loginAs, skipLiveLaunch, profile, watchErrors } from "./support";
 
 /**
  * After "done" (2026-11-27, owner: "i cant tell if the job is done, neither side shows any
@@ -16,13 +16,25 @@ test.afterAll(async () => {
   expect(await ledgerClean()).toEqual([]);
 });
 
-test("both sides see a finished job: the customer (in helper mode) is asked to confirm, the helper is told what's next", async ({ browser }) => {
+test("both sides see a finished job: the customer (in helper mode) is asked to confirm, the helper is told what's next", async ({
+  browser,
+}) => {
   const [nomin, bat] = await Promise.all([profile(NAMES.nomin), profile(NAMES.bat)]);
   const cfg = await pricingConfig();
   const now = Date.now();
   // Nomin is a helper who posted a task as a customer
   const t = createErrand(
-    { id: crypto.randomUUID(), title: "[verify] finished job", description: "x", category: "queue", mode: "now", address: "Test", itemBudget: 0, fee: 8000, customerId: nomin.id },
+    {
+      id: crypto.randomUUID(),
+      title: "[verify] finished job",
+      description: "x",
+      category: "queue",
+      mode: "now",
+      address: "Test",
+      itemBudget: 0,
+      fee: 8000,
+      customerId: nomin.id,
+    },
     { now, actor: actorFromProfile(nomin, now) },
     cfg,
   );
@@ -32,7 +44,12 @@ test("both sides see a finished job: the customer (in helper mode) is asked to c
   const b = actorFromProfile(bat, Date.now());
   await runCommand(db, id, { type: "apply", note: "" }, b);
   await runCommand(db, id, { type: "choose", helperId: bat.id }, actorFromProfile(nomin, Date.now()));
-  await runCommand(db, id, { type: "confirm_payment", providerRef: `e2e-fin-${id}`, amount: amountDue(await errand(id)) }, { kind: "provider" });
+  await runCommand(
+    db,
+    id,
+    { type: "confirm_payment", providerRef: `e2e-fin-${id}`, amount: amountDue(await errand(id)) },
+    { kind: "provider" },
+  );
   await runCommand(db, id, { type: "start" }, b);
   await runCommand(db, id, { type: "record_handover" }, b);
   await db.from("proofs").insert({ deal_id: id, kind: "handover", uploaded_by: bat.id, note: "e2e" });
@@ -41,10 +58,15 @@ test("both sides see a finished job: the customer (in helper mode) is asked to c
   // the customer, still in helper mode: the to-do asks them to confirm, and it opens the task
   const customer = await browser.newContext();
   await loginAs(customer, PHONES.nomin, { mode: "helper" });
+  await skipLiveLaunch(customer); // this test is about the Jobs tab's to-do, not a job Nomin may be doing
   const c = await customer.newPage();
   const cErrors = watchErrors(c);
   await c.goto("/jobs");
-  const todo = c.locator("section, div").filter({ hasText: "Ажлыг шалгаад баталгаажуулах" }).filter({ hasText: "[verify] finished job" }).last();
+  const todo = c
+    .locator("section, div")
+    .filter({ hasText: "Ажлыг шалгаад баталгаажуулах" })
+    .filter({ hasText: "[verify] finished job" })
+    .last();
   await expect(todo).toBeVisible();
   await todo.getByRole("link").first().click();
   await expect(c).toHaveURL(new RegExp(`/tasks/${id}`));

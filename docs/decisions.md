@@ -553,3 +553,19 @@ A full review of the money paths found nothing that loses customer or helper mon
 - **Duplicate ID warning**: an application whose legal name, registration ending and birth date match another account's shows a red note with links.
 - UX review fixes: notification card uses the small dark button (one orange action per screen); earnings rules folded to one line + "How withdrawals work"; "Report a problem" is a proper row when it stands alone; a 0₮ receipt is no longer shown as "within budget ✓"; on ended tasks Chat is a secondary button and Directions are gone; posting examples wrap to 2 lines; bank select and registration-ending field have placeholders.
 - Kept on purpose: Home/landing placeholders for empty sections (owner, 2026-11-26); the Online/Offline pill on Jobs (it jumps to the switch when it is further down).
+
+## 2026-12-01 — A live task takes the focus (both sides)
+
+Owner: while a task is ongoing it should be the default home and focus of the app, "like how Google Maps takes big space and attention to the direction". Chose "strong focus" over a full takeover (posting a second task must stay easy) and over a lighter version.
+- **Live** = a helper is chosen and paid for: `matched` or `in_progress` (`src/lib/live-task-rules.ts`). Before that (finding, paying) and after (checking, disputes) the to-do card leads, as before.
+- **Opening the app goes to the task** (`LiveLaunch`): only on the first page a browser tab loads, once per task per session, so tapping Home afterwards shows Home. Notifications already open the task directly.
+- **Home (customer) and Jobs (helper) start with a live panel that fills the first phone screen** above the tab bar (owner, after comparing with Google Maps navigating: "that amount is good enough"; on the web map and status sit side by side): map (helper's dot when they share it; the helper's own position and a tap for Google Maps directions), one sentence said from each side ("Бат замдаа явж байна" / "Ажил руугаа явна уу"), arrive-by time, progress, then "Open task" with chat and call as square buttons, on a sheet over the bottom of the map. Search, categories and the job feed are one scroll below. It isn't repeated in the cards below.
+- **Every other tab shows a "back to your task" bar** above the tab bar (bottom centre on the web), like the bar of a call in progress; it refreshes every 30 s and disappears when the job ends.
+- If several jobs are live, the one under way comes first, then the soonest arrive-by.
+
+## 2026-12-01 — Map search: shorthand and other spellings
+
+Owner asked how to find more places in the map search. Saved and recent places were already one-tap chips on the address field, so the gap was how people type:
+- Clear Ulaanbaatar shorthand is searched as the full words first: "13 хор" → "13-р хороолол", "45 байр" → "45-р байр", district abbreviations (БЗД, СБД, ХУД, БГД, ЧД, СХД, УБ) (`src/lib/place-query.ts`).
+- When a search finds fewer than 3 places, it is tried again written another way, at most two extra searches: Latin typing → Cyrillic ("nomin" → "номин"), Cyrillic brand names → Latin ("эмарт" → "emart"). Results are merged without repeats; a failed extra search never loses the first results.
+- Still open: the free public search service (Photon by komoot) answered "503 busy" after a handful of quick searches in testing. With many users at once, searches could fail. Options for the owner: turn on the Google fallback (built, needs `GOOGLE_PLACES_KEY`), or run our own Photon with only Mongolia's map data on a small server.

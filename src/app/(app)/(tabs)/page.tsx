@@ -41,6 +41,10 @@ import { NotifyHint } from "@/components/notify-hint";
 import { InstallHint } from "@/components/install-hint";
 import { customerTodos } from "@/lib/todo";
 import { titled } from "@/lib/page-title";
+import { LivePanel } from "@/components/live-panel";
+import { LiveLaunch } from "@/components/live-bar";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { livePanelExtras, liveTaskFor } from "@/lib/live-task";
 
 export const generateMetadata = titled("tabs.home");
 
@@ -55,7 +59,10 @@ export default async function Home() {
   if (!viewer) return null;
   if ((await getMode()) === "helper") redirect("/jobs");
   const [t, locale, all] = await Promise.all([getT(), getLocale(), listMyTasks(viewer.profile.id)]);
-  const active = all.filter((x) => !TERMINAL_STATUSES.includes(x.deal.status));
+  // a task under way leads the screen (2026-12-01); it isn't repeated in the live-task cards below
+  const liveTask = await liveTaskFor(viewer.profile.id, "customer");
+  const liveExtras = liveTask ? await livePanelExtras(liveTask, viewer.profile.id) : null;
+  const active = all.filter((x) => !TERMINAL_STATUSES.includes(x.deal.status) && x.deal.id !== liveTask?.deal.id);
   const past = all.filter((x) => TERMINAL_STATUSES.includes(x.deal.status));
   const [covers, todos] = await Promise.all([
     kindCovers(),
@@ -110,6 +117,13 @@ export default async function Home() {
 
   return (
     <Wide className={`flex flex-col ${space.page}`}>
+      {liveTask && liveExtras && (
+        <>
+          <LiveLaunch href={liveTask.href} dealId={liveTask.deal.id} />
+          <AutoRefresh seconds={20} />
+          <LivePanel live={liveTask} extras={liveExtras} t={t} serverNow={now} />
+        </>
+      )}
       {/* what the app is waiting for from you, each with the page to do it — first thing on the screen */}
       <TodoCard items={todos} t={t} />
       {/* hero (PleaseHelp-style): question + search + quick starts · live tasks and recent requests beside it on the web.
