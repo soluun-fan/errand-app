@@ -44,7 +44,17 @@ async function paidJob(title: string, fee = 10_000): Promise<string> {
   const [bat, sol] = await Promise.all([profile(NAMES.bat), profile(NAMES.solongo)]);
   const now = Date.now();
   const t = createErrand(
-    { id: crypto.randomUUID(), title, description: "x", category: "queue", mode: "now", address: "Test", itemBudget: 0, fee, customerId: sol.id },
+    {
+      id: crypto.randomUUID(),
+      title,
+      description: "x",
+      category: "queue",
+      mode: "now",
+      address: "Test",
+      itemBudget: 0,
+      fee,
+      customerId: sol.id,
+    },
     { now, actor: actorFromProfile(sol, now) },
     await pricingConfig(),
   );
@@ -52,14 +62,21 @@ async function paidJob(title: string, fee = 10_000): Promise<string> {
   created.push(t.deal.id);
   await runCommand(db, t.deal.id, { type: "apply", note: "" }, actorFromProfile(bat, Date.now()));
   const chosen = await runCommand(db, t.deal.id, { type: "choose", helperId: bat.id }, actorFromProfile(sol, Date.now()));
-  await runCommand(db, t.deal.id, { type: "confirm_payment", providerRef: `e2e-${t.deal.id}`, amount: amountDue(chosen.deal) }, { kind: "provider" });
+  await runCommand(
+    db,
+    t.deal.id,
+    { type: "confirm_payment", providerRef: `e2e-${t.deal.id}`, amount: amountDue(chosen.deal) },
+    { kind: "provider" },
+  );
   return t.deal.id;
 }
 
 test("a late helper: the customer gets another helper and it goes on the helper's record", async ({ browser }) => {
   const id = await paidJob("[verify] late helper");
   // chosen two hours ago: well past arrive-by (45 min) + grace (15 min)
-  await db.from("deals").update({ assigned_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }).eq("id", id);
+  // (the arrive clock starts at payment since 2026-12-01: move that back too)
+  const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  await db.from("deals").update({ assigned_at: twoHoursAgo, arrive_from: twoHoursAgo }).eq("id", id);
   await runCommand(db, id, { type: "mark_late" }, { kind: "system" });
   await expect.poll(async () => (await db.from("helper_marks").select("kind").eq("deal_id", id)).data).toEqual([{ kind: "late" }]);
 
@@ -91,7 +108,17 @@ test("no applications yet: the customer is asked to raise the price, in 500₮ s
   const sol = await profile(NAMES.solongo);
   const ten = Date.now() - 10 * 60_000; // posted 10 minutes ago
   const t = createErrand(
-    { id: crypto.randomUUID(), title: "[verify] raise price", description: "x", category: "queue", mode: "now", address: "Test", itemBudget: 0, fee: 8_000, customerId: sol.id },
+    {
+      id: crypto.randomUUID(),
+      title: "[verify] raise price",
+      description: "x",
+      category: "queue",
+      mode: "now",
+      address: "Test",
+      itemBudget: 0,
+      fee: 8_000,
+      customerId: sol.id,
+    },
     { now: ten, actor: actorFromProfile(sol, ten) },
     await pricingConfig(),
   );
@@ -120,7 +147,8 @@ test("after a finished job the helper rates the customer; it never counts as a h
   await db.from("proofs").insert({ deal_id: id, kind: "handover", uploaded_by: bat.id, note: "e2e" });
   await runCommand(db, id, { type: "finish" }, batActor);
   await runCommand(db, id, { type: "confirm" }, actorFromProfile(sol, Date.now()));
-  const helperRatings = async () => (await db.from("profiles").select("rating_count").eq("id", bat.id).single<{ rating_count: number }>()).data?.rating_count;
+  const helperRatings = async () =>
+    (await db.from("profiles").select("rating_count").eq("id", bat.id).single<{ rating_count: number }>()).data?.rating_count;
   const helperRatingsBefore = await helperRatings();
 
   const helper = await browser.newContext();
@@ -133,7 +161,9 @@ test("after a finished job the helper rates the customer; it never counts as a h
   await dlg.getByLabel("4 од").or(dlg.locator('label:has(input[name="stars"][value="4"])')).first().click();
   await dlg.getByText("Тодорхой заавар").click();
   await dlg.getByRole("button", { name: "Үнэлгээ илгээх" }).click();
-  await expect.poll(async () => (await db.from("ratings").select("stars, about").eq("deal_id", id).eq("from_user_id", bat.id)).data).toEqual([{ stars: 4, about: "customer" }]);
+  await expect
+    .poll(async () => (await db.from("ratings").select("stars, about").eq("deal_id", id).eq("from_user_id", bat.id)).data)
+    .toEqual([{ stars: 4, about: "customer" }]);
   expect(await helperRatings()).toBe(helperRatingsBefore);
   await h.reload();
   await expect(h.getByText(/4★/)).toBeVisible();

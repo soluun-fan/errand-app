@@ -152,6 +152,20 @@ export async function closeDeal(id: string): Promise<void> {
       if (c) await runCommand(db, id, { type: "cancel" }, c);
     } else if (d.status === "in_progress") {
       const h = await actor(d.helperId);
+      // "customer isn't here" waits until the customer is due (booked time, "come later", arrive-by;
+      // 2026-12-01): move those clocks into the past first
+      if (!d.absentAt) {
+        const past = new Date(Date.now() - 3 * 3_600_000).toISOString();
+        await db
+          .from("deals")
+          .update({
+            assigned_at: past,
+            arrive_from: past,
+            customer_delay_minutes: 0,
+            ...((d.scheduledAt ?? 0) > 0 ? { scheduled_at: past } : {}),
+          })
+          .eq("id", id);
+      }
       if (h && !d.absentAt) await runCommand(db, id, { type: "customer_absent" }, h);
       await db
         .from("deals")
