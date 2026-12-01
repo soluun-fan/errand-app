@@ -276,7 +276,8 @@ export function PostFlow({
     else if (d.when !== "now" && d.when !== "flexible" && (!start || (parseUbLocal(start) ?? 0) <= now)) reason = t("task.reasonTime");
     else if (buys && d.buyForMe && itemBudget <= 0) reason = t("task.reasonBudget");
     // the helper pays for the items first: bigger purchases are paid by the customer at the shop
-    else if (buys && d.buyForMe && itemBudget > cfg.maxItemBudget) reason = t("post.reason.overItems", { amount: fmtMoney(cfg.maxItemBudget) });
+    else if (buys && d.buyForMe && itemBudget > cfg.maxItemBudget)
+      reason = t("post.reason.overItems", { amount: fmtMoney(cfg.maxItemBudget) });
   }
   if (STEPS[step] === "review" && belowMin) reason = t("post.reason.fee", { amount: fmtMoney(minFee) });
   if (STEPS[step] === "review" && overMax) reason = t("post.reason.overMax", { amount: fmtMoney(cfg.maxJobTotal) });
@@ -393,7 +394,12 @@ export function PostFlow({
                   aria-checked={on}
                   // one tap answers this screen's question and moves on
                   onClick={() => {
-                    setD((x) => ({ ...x, category: c.id, variety: x.category === c.id ? x.variety : undefined, places: x.category === c.id ? x.places : undefined }));
+                    setD((x) => ({
+                      ...x,
+                      category: c.id,
+                      variety: x.category === c.id ? x.variety : undefined,
+                      places: x.category === c.id ? x.places : undefined,
+                    }));
                     setStep(1);
                   }}
                   className={`press flex items-center gap-3 rounded-card border-2 bg-bg p-3.5 text-left shadow-card ${on ? "border-brand" : "border-transparent"}`}
@@ -401,7 +407,7 @@ export function PostFlow({
                   <CategoryIcon id={c.id} tile size={22} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-lead font-semibold">{t(`category.${c.id}`)}</span>
-                    <span className="block truncate text-meta text-ink-2">{t(`categoryExample.${c.id}`)}</span>
+                    <span className="line-clamp-2 text-meta leading-snug text-ink-2">{t(`categoryExample.${c.id}`)}</span>
                   </span>
                   <span className="flex-none text-meta font-semibold text-brand-ink tabular-nums">{kindFrom(c.id)}</span>
                 </button>

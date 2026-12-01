@@ -17,6 +17,7 @@
 | Helper or Ops screens                          | `docs/screens-helper-ops.md`                         |
 | User-facing text                               | `docs/copy.md` (the live strings are in `src/i18n/`) |
 | Why a decision was made / open questions       | `docs/decisions.md`                                  |
+| Personal data: who may see what (Ops)          | `docs/data-access.md`                                |
 | Shifts / day jobs (planned)                    | `docs/shifts.md`                                     |
 
 - `reference/*.png`: look at a screenshot **only** when building the screen it matches (listed in `docs/ui.md`).

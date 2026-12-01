@@ -1,16 +1,15 @@
 import { notFound } from "next/navigation";
 import { CategoryIcon } from "@/components/category-icon";
 import { ConfirmSheet } from "@/components/sheet";
-import { Card, FlowHeader, PrimaryBar, btn, field, fieldLabel } from "@/components/ui";
+import { Card, FlowHeader, Note, PrimaryBar, btn, field, fieldLabel } from "@/components/ui";
+import Link from "next/link";
 import { getLocale, getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/engine";
 import { fmtDateTime } from "@/lib/format";
-import { applicationForOps } from "@/lib/kyc";
-import { KYC_DOCS } from "@/lib/kyc-rules";
+import { applicationForOps, duplicateApplications, noteApplicationViewed } from "@/lib/kyc";
 import { decideKyc, reopenKyc } from "../actions";
-import { FileText } from "lucide-react";
-import { Ico } from "@/components/icon";
+import { KycDocs } from "./kyc-docs";
 import { titled } from "@/lib/page-title";
 
 export const generateMetadata = titled("ops.title");
@@ -27,6 +26,7 @@ export default async function OpsApplicationPage({ params }: PageProps<"/ops/hel
   const { id } = await params;
   const [t, locale, app] = await Promise.all([getT(), getLocale(), applicationForOps(id)]);
   if (!app) notFound();
+  const [, dupes] = await Promise.all([noteApplicationViewed(viewer.profile.id, app.userId, app.id), duplicateApplications(app)]);
   const fields = { appId: app.id };
   const note = (
     <label className={fieldLabel}>
@@ -52,30 +52,21 @@ export default async function OpsApplicationPage({ params }: PageProps<"/ops/hel
         {t("ops.submitted", { when: fmtDateTime(app.submittedAt, locale) })}
       </p>
 
-      <section className="grid grid-cols-2 gap-2">
-        {KYC_DOCS.map((d) => {
-          const f = app.files[d];
-          return (
-            <figure key={d} className="flex flex-col gap-1">
-              {f ? (
-                f.pdf ? (
-                  <a href={f.url} target="_blank" rel="noopener noreferrer" className={`${btn.secondary} aspect-[4/3] w-full`}>
-                    <Ico as={FileText} /> {t("ops.openPdf")}
-                  </a>
-                ) : (
-                  <a href={f.url} target="_blank" rel="noopener noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- 5-minute signed URL */}
-                    <img src={f.url} alt={t(`kyc.docs.${d}`)} className="aspect-[4/3] w-full rounded-input bg-fill object-cover" />
-                  </a>
-                )
-              ) : (
-                <div className="aspect-[4/3] w-full rounded-input bg-fill" />
-              )}
-              <figcaption className="text-small text-ink-2">{t(`kyc.docs.${d}`)}</figcaption>
-            </figure>
-          );
-        })}
-      </section>
+      {dupes.length > 0 && (
+        <Note tone="bad">
+          <b>{t("ops.dupeTitle", { n: dupes.length })}</b>
+          <br />
+          {t("ops.dupeBody")}{" "}
+          {dupes.map((d, i) => (
+            <Link key={d.id} href={`/ops/helpers/${d.id}`} className="font-semibold underline">
+              {i > 0 ? ", " : ""}
+              {t("ops.dupeOpen", { n: i + 1 })}
+            </Link>
+          ))}
+        </Note>
+      )}
+
+      <KycDocs appId={app.id} docs={app.docs} />
 
       <Card>
         <h2 className="font-bold">{t("ops.person")}</h2>

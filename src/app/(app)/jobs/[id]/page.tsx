@@ -17,7 +17,17 @@ import { FlowHeader, HeldBadge, Note, PrimaryBar, btn, field, fieldLabel } from 
 import { getLocale, getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { getJobForHelper, publicProfiles, timeline } from "@/lib/deals/queries";
-import { arriveBy, categoryConfig, categoryTrust, errandSplit, helperLate, invitedOnly, missingConditions, ruleOf } from "@/lib/engine";
+import {
+  TERMINAL_STATUSES,
+  arriveBy,
+  categoryConfig,
+  categoryTrust,
+  errandSplit,
+  helperLate,
+  invitedOnly,
+  missingConditions,
+  ruleOf,
+} from "@/lib/engine";
 import { ConditionChips } from "@/components/conditions";
 import { getRules } from "@/lib/rules";
 import { directPayOpen, directPayState, owedToHelper } from "@/lib/direct-pay";
@@ -111,7 +121,13 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           const how = released?.data.how;
           return {
             status: deal.status as "check" | "released" | "disputed",
-            amount: errandSplit({ fee: deal.fee, itemBudget: deal.itemBudget, receipt: deal.receiptAmount, serviceFee: deal.serviceFee, commissionBps: deal.commissionBps }).helperNet,
+            amount: errandSplit({
+              fee: deal.fee,
+              itemBudget: deal.itemBudget,
+              receipt: deal.receiptAmount,
+              serviceFee: deal.serviceFee,
+              commissionBps: deal.commissionBps,
+            }).helperNet,
             how: (how === "confirmed" || how === "auto" || how === "ops" ? how : null) as ReleasedHow,
             releasedAt: released ? released.at : null,
           };
@@ -529,7 +545,15 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           {unread ? ` · ${t("chat.unread", { n: unread })}` : ""}
         </Link>
       ) : (
-        unread !== null && <ContactRow dealId={deal.id} unread={unread} canCall={callsEnabled() && callParty(deal, me) !== null} t={t} />
+        unread !== null && (
+          <ContactRow
+            dealId={deal.id}
+            unread={unread}
+            canCall={callsEnabled() && callParty(deal, me) !== null}
+            t={t}
+            quiet={TERMINAL_STATUSES.includes(deal.status)}
+          />
+        )
       )}
       {payee && (
         <Note tone="info">
@@ -609,7 +633,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                         label={t("task.pickup")}
                         address={exact ? deal.pickupAddress : null}
                         hidden={t("job.addressAfterMatch")}
-                        directionsUrl={exact ? pickupDirections : undefined}
+                        directionsUrl={onJob ? pickupDirections : undefined}
                         directionsLabel={t("map.directionsShort")}
                       />
                     ),
@@ -624,7 +648,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                   label={deal.pickupAddress || deal.pickupLocation ? t("task.drop") : t("task.where")}
                   address={exact ? deal.address : null}
                   hidden={t("job.addressAfterMatch")}
-                  directionsUrl={exact ? directions : undefined}
+                  directionsUrl={onJob ? directions : undefined}
                   directionsLabel={t("map.directionsShort")}
                 />
               ),
@@ -761,7 +785,17 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
       {(primary || secondary.length > 0) && (
         <PrimaryBar>
           {/* applying, taking a price or starting needs a phone with notifications + location on */}
-          {gateActions ? <WorkReady enforce={!(await deviceCheckBypassed(viewer.profile))} computerOk={await computerAllowed(viewer.profile.id)} positionSaved={await computerPositionFresh(viewer.profile.id)}>{primary}</WorkReady> : primary}
+          {gateActions ? (
+            <WorkReady
+              enforce={!(await deviceCheckBypassed(viewer.profile))}
+              computerOk={await computerAllowed(viewer.profile.id)}
+              positionSaved={await computerPositionFresh(viewer.profile.id)}
+            >
+              {primary}
+            </WorkReady>
+          ) : (
+            primary
+          )}
           {secondary.length > 0 && <div className="flex flex-wrap justify-center gap-1">{secondary}</div>}
         </PrimaryBar>
       )}

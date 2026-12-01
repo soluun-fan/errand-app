@@ -5,7 +5,9 @@ import type { ActionResult } from "@/components/sheet";
 import { getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { CATEGORIES, type CategoryId } from "@/lib/engine";
-import { applicationForOps, decide, reopenVerification, revokeHelper, setComputerAllowed, type Decision } from "@/lib/kyc";
+import { applicationForOps, decide, kycDocLinks, reopenVerification, revokeHelper, setComputerAllowed, type Decision } from "@/lib/kyc";
+import type { KycDoc } from "@/lib/kyc-rules";
+import { audit } from "@/lib/safety";
 import { refresh } from "next/cache";
 import { Uuid, parseOr } from "@/lib/input";
 import { notify } from "@/lib/push";
@@ -61,7 +63,12 @@ export async function reopenKyc(_prev: ActionResult, form: FormData): Promise<Ac
   if (r === "busy") return { error: t("ops.reopenBusy") };
   if (r === "changed") return { error: t("error.changed") };
   // a customer's ID check is redone on /verify, a helper's on the application form
-  await notify([app.userId], { title: "push.kycChangesTitle", body: "push.kycDecisionBody", url: app.purpose === "identity" ? "/verify" : "/helper/apply", tag: "kyc" });
+  await notify([app.userId], {
+    title: "push.kycChangesTitle",
+    body: "push.kycDecisionBody",
+    url: app.purpose === "identity" ? "/verify" : "/helper/apply",
+    tag: "kyc",
+  });
   redirect("/ops/helpers");
 }
 
@@ -72,7 +79,9 @@ export async function revokeHelperAction(_prev: ActionResult, form: FormData): P
   const t = await getT();
   if (viewer.profile.role !== "admin") return { error: t("ops.notAdmin") };
   const userId = String(form.get("userId") ?? "");
-  const note = String(form.get("note") ?? "").trim().slice(0, 500);
+  const note = String(form.get("note") ?? "")
+    .trim()
+    .slice(0, 500);
   if (!/^[0-9a-f-]{36}$/i.test(userId)) return { error: t("error.generic") };
   if (!note) return { error: t("ops.noteNeeded") };
   const r = await revokeHelper(userId, viewer.profile.id, note);
@@ -93,4 +102,21 @@ export async function setComputerAction(_prev: ActionResult, form: FormData): Pr
   if (!(await setComputerAllowed(userId, viewer.profile.id, form.get("allowed") === "1"))) return { error: t("error.changed") };
   refresh();
   return { done: true };
+}
+
+/**
+ * Ops taps "Show ID photos": 5-minute links, and an audit line saying who looked and when
+ * (2026-12-01). Admins only.
+ */
+export async function revealKycDocs(
+  appId: string,
+): Promise<{ files: Partial<Record<KycDoc, { url: string; pdf: boolean }>> } | { error: string }> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  const t = await getT();
+  if (viewer.profile.role !== "admin") return { error: t("ops.notAdmin") };
+  const links = await kycDocLinks(appId);
+  if (!links) return { error: t("error.changed") };
+  await audit(viewer.profile.id, "kyc.docs_viewed", links.userId, { appId });
+  return { files: links.files };
 }

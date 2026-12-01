@@ -141,6 +141,7 @@ export function ApplyForm() {
               className={field}
               inputMode="numeric"
               maxLength={4}
+              placeholder="1234"
               value={idLast4}
               onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, ""))}
             />
@@ -180,7 +181,9 @@ export function ApplyForm() {
         <label className={fieldLabel}>
           {t("kyc.bank")}
           <select className={field} value={bank} onChange={(e) => setBank(e.target.value)}>
-            <option value="" />
+            <option value="" disabled>
+              {t("kyc.bankPick")}
+            </option>
             {BANKS.map((b) => (
               <option key={b} value={b}>
                 {b}

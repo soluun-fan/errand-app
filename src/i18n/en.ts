@@ -1227,6 +1227,8 @@ export const en = {
     testNoPayout: "Bank details are not collected during this private test. Earnings cannot be withdrawn.",
     rules:
       "Approved payments include service fees and any purchase reimbursements. Request payment to your own checked bank account up to {n} times a day. After {days} days, unclaimed earnings are queued automatically if your account is checked; sending the payment is a separate step.",
+    rulesShort: "Withdraw to your own checked bank account up to {n} times a day.",
+    rulesMore: "How withdrawals work",
     history: "Payout requests",
     status: {
       requested: "Requested · awaiting transfer",
@@ -1558,6 +1560,7 @@ export const en = {
     stepWork: "3. Work and payout account",
     categories: "What will you do?",
     bank: "Bank",
+    bankPick: "Choose your bank",
     account: "Account number or IBAN",
     accountHelp: "Type your ordinary account number and we turn it into the IBAN for you.",
     ibanPreview: "Your IBAN: {iban} — compare it with your bank app.",
@@ -1648,6 +1651,13 @@ export const en = {
     noteNeeded: "Write a short note for the applicant.",
     done: "Decision saved.",
     openPdf: "Open PDF",
+    showDocs: "Show ID photos",
+    dupeTitle: "Same ID on {n} other account(s)",
+    dupeBody:
+      "Another account sent the same name, registration ending and birth date. It may be a stolen or shared ID, or someone removed before. Check before approving:",
+    dupeOpen: "application {n}",
+    showDocsNote: "Each time you open them it is recorded in the Ops log. The links work for 5 minutes.",
+    docMissing: "not uploaded",
     notAdmin: "Only the operations team can open this page.",
   },
   safety: {
@@ -1712,6 +1722,8 @@ export const en = {
       account_closed: "closed their account",
       account_paused: "paused an account",
       kyc_reopened: "sent a verification back for a re-check",
+      kyc_application_viewed: "opened an ID application",
+      kyc_docs_viewed: "looked at ID photos",
       helper_revoked: "switched off helper access",
       account_pause_lifted: "lifted an account pause",
       errors_resolve: "marked an error fixed",

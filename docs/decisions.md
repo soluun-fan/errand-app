@@ -545,3 +545,11 @@ A full review of the money paths found nothing that loses customer or helper mon
 - **Bank check at first payout is tied to the withdrawal's own account.** Ops looked up account A (the withdrawal's destination) but the app could mark the helper's newer account B as checked. Now the helper and account come from the withdrawal row; a different current account → "changed". Ops marks that withdrawal failed (money returns to earnings) and the helper asks again.
 - **One top-up per task.** A second over-budget receipt after a paid top-up is refused (it replaced the paid one); the helper is told the customer pays the shop for anything more (`proof.secondTopUp`).
 - **Automatic payout requests** skip helpers who aren't approved, are suspended, or are test helpers — same as the withdraw button (`mayAutoWithdraw`).
+
+## 2026-12-01 — Ops privacy, duplicate IDs, small UX fixes
+
+- **Only the owner is Ops** ("ops acc should be only mine"). The seed account "Ops team" was still admin on production; the owner demotes it with SQL (Claude's database access is read-only).
+- **ID photos hidden until "Show"**; opening an application and looking at the photos each write an Ops log line (`kyc.application_viewed`, at most one per person per 10 min; `kyc.docs_viewed` on every Show). Owner asked whether it is professional to hold this access; answer: yes, with purpose, minimum access, retention and a log. Rule written down in `docs/data-access.md`.
+- **Duplicate ID warning**: an application whose legal name, registration ending and birth date match another account's shows a red note with links.
+- UX review fixes: notification card uses the small dark button (one orange action per screen); earnings rules folded to one line + "How withdrawals work"; "Report a problem" is a proper row when it stands alone; a 0₮ receipt is no longer shown as "within budget ✓"; on ended tasks Chat is a secondary button and Directions are gone; posting examples wrap to 2 lines; bank select and registration-ending field have placeholders.
+- Kept on purpose: Home/landing placeholders for empty sections (owner, 2026-11-26); the Online/Offline pill on Jobs (it jumps to the switch when it is further down).

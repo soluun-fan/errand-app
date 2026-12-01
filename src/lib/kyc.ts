@@ -335,14 +335,25 @@ export interface ApplicationForOps {
   idLast4: string;
   birthDate: string | null;
   categories: CategoryId[];
-  files: Partial<Record<KycDoc, { url: string; pdf: boolean }>>;
+  /** which documents were uploaded; the links themselves come from `kycDocLinks` when Ops taps "Show" */
+  docs: Partial<Record<KycDoc, { pdf: boolean }>>;
   payout: { bank: string; accountMasked: string; holderName: string } | null;
   profileName: string;
   submittedAt: number;
   purpose: KycPurpose;
 }
 
-/** One application with 5-minute links to its documents — for an admin only (caller checks). */
+const docPaths = (a: {
+  id_front_path: string | null;
+  id_back_path: string | null;
+  selfie_path: string | null;
+}): [KycDoc, string | null][] => [
+  ["id_front", a.id_front_path],
+  ["id_back", a.id_back_path],
+  ["selfie", a.selfie_path],
+];
+
+/** One application for an admin (caller checks). No document links: those are made on "Show" (`kycDocLinks`). */
 export async function applicationForOps(id: string): Promise<ApplicationForOps | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const db = createAdminClient();
@@ -350,16 +361,8 @@ export async function applicationForOps(id: string): Promise<ApplicationForOps |
   if (!a) return null;
   if (a.status !== "submitted" && a.status !== "approved" && a.status !== "rejected" && a.status !== "changes_requested")
     throw new Error("Unexpected application status");
-  const docs: [KycDoc, string | null][] = [
-    ["id_front", a.id_front_path],
-    ["id_back", a.id_back_path],
-    ["selfie", a.selfie_path],
-  ];
-  const paths = docs.map(([, p]) => p).filter((p): p is string => Boolean(p));
-  const signed = paths.length ? ((await db.storage.from(KYC_BUCKET).createSignedUrls(paths, 300)).data ?? []) : [];
-  const urlOf = new Map(signed.map((s) => [s.path, s.signedUrl]));
-  const files: ApplicationForOps["files"] = {};
-  for (const [doc, p] of docs) if (p && urlOf.get(p)) files[doc] = { url: urlOf.get(p) as string, pdf: p.endsWith(".pdf") };
+  const docs: ApplicationForOps["docs"] = {};
+  for (const [doc, p] of docPaths(a)) if (p) docs[doc] = { pdf: p.endsWith(".pdf") };
   const [{ data: pay }, { data: prof }] = await Promise.all([
     db.from("payout_accounts").select("bank, account_number, holder_name").eq("user_id", a.user_id).maybeSingle(),
     db.from("profiles").select("name").eq("id", a.user_id).maybeSingle(),
@@ -372,12 +375,77 @@ export async function applicationForOps(id: string): Promise<ApplicationForOps |
     idLast4: a.id_last4,
     birthDate: a.birth_date,
     categories: a.categories,
-    files,
+    docs,
     payout: pay ? { bank: pay.bank, accountMasked: `•••• ${String(pay.account_number).slice(-4)}`, holderName: pay.holder_name } : null,
     profileName: prof?.name ?? "",
     submittedAt: Date.parse(a.submitted_at),
     purpose: a.purpose === "identity" ? "identity" : "helper",
   };
+}
+
+/**
+ * 5-minute links to one application's ID photos, made only when Ops taps "Show" so every look is
+ * on the record (2026-12-01: "is it professional for me to have access to people's private info").
+ * Admin only — the caller checks and writes the audit line.
+ */
+export async function kycDocLinks(
+  appId: string,
+): Promise<{ userId: string; files: Partial<Record<KycDoc, { url: string; pdf: boolean }>> } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(appId)) return null;
+  const db = createAdminClient();
+  const { data: a } = await db
+    .from("helper_applications")
+    .select("user_id, id_front_path, id_back_path, selfie_path")
+    .eq("id", appId)
+    .maybeSingle();
+  if (!a) return null;
+  const docs = docPaths(a);
+  const paths = docs.map(([, p]) => p).filter((p): p is string => Boolean(p));
+  const signed = paths.length ? ((await db.storage.from(KYC_BUCKET).createSignedUrls(paths, 300)).data ?? []) : [];
+  const urlOf = new Map(signed.map((x) => [x.path, x.signedUrl]));
+  const files: Partial<Record<KycDoc, { url: string; pdf: boolean }>> = {};
+  for (const [doc, p] of docs) if (p && urlOf.get(p)) files[doc] = { url: urlOf.get(p) as string, pdf: p.endsWith(".pdf") };
+  return { userId: a.user_id, files };
+}
+
+/**
+ * Ops opened an application (name, birth date, registration ending): one audit line per person
+ * per 10 minutes, so reloading the page doesn't flood the log (2026-12-01).
+ */
+export async function noteApplicationViewed(opsId: string, userId: string, appId: string, now = Date.now()): Promise<void> {
+  const { count, error } = await createAdminClient()
+    .from("ops_audit_log")
+    .select("id", { count: "exact", head: true })
+    .eq("actor_id", opsId)
+    .eq("action", "kyc.application_viewed")
+    .eq("target", userId)
+    .gte("created_at", new Date(now - 10 * 60_000).toISOString());
+  if (!error && count) return;
+  await audit(opsId, "kyc.application_viewed", userId, { appId });
+}
+
+/**
+ * Other accounts that sent the same person: same legal name, registration ending and (when given)
+ * birth date (2026-12-01). One ID on two accounts is a red flag — a stolen or shared ID, or someone
+ * coming back after being removed. Admin only (caller checks).
+ */
+export async function duplicateApplications(
+  app: Pick<ApplicationForOps, "userId" | "legalName" | "idLast4" | "birthDate">,
+): Promise<{ id: string; status: string }[]> {
+  let q = createAdminClient()
+    .from("helper_applications")
+    .select("id, user_id, status")
+    .ilike(
+      "legal_name",
+      app.legalName.trim().replace(/[\\%_]/g, (c) => `\\${c}`),
+    )
+    .eq("id_last4", app.idLast4)
+    .neq("user_id", app.userId)
+    .order("submitted_at", { ascending: false })
+    .limit(5);
+  if (app.birthDate) q = q.eq("birth_date", app.birthDate);
+  const { data } = await q;
+  return (data ?? []).map((r) => ({ id: r.id, status: r.status }));
 }
 
 export type Decision = "approve" | "reject" | "changes_requested";

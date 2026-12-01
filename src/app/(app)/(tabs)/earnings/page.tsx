@@ -133,9 +133,7 @@ export default async function EarningsPage() {
               <p className="text-meta text-ink-2">{t("earnings.withdrawWhen")}</p>
             </ConfirmSheet>
           ) : (
-            <p className="text-small text-ink-2">
-              {t("earnings.minimum", { amount: fmtMoney(sum.minimum) })}
-            </p>
+            <p className="text-small text-ink-2">{t("earnings.minimum", { amount: fmtMoney(sum.minimum) })}</p>
           )
         ) : testHelper ? (
           <Note tone="warn">{t("earnings.testNoPayout")}</Note>
@@ -144,7 +142,16 @@ export default async function EarningsPage() {
             {t("payout.add")}
           </Link>
         )}
-        <p className="text-meta text-ink-2">{t("earnings.rules", { n: sum.perDay, days: sum.autoPayoutDays })}</p>
+        {/* one short line; the full rules fold away (UX review 2026-12-01: a 5-line grey block went unread) */}
+        <div className="text-small text-ink-2">
+          <p>{t("earnings.rulesShort", { n: sum.perDay })}</p>
+          <details>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-ink">
+              {t("earnings.rulesMore")}
+            </summary>
+            <p className="text-body">{t("earnings.rules", { n: sum.perDay, days: sum.autoPayoutDays })}</p>
+          </details>
+        </div>
       </div>
       {jobs.some((d) => d.payeeOrgId) && <Note tone="info">{t("org.workerPay")}</Note>}
 

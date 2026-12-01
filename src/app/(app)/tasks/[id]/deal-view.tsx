@@ -22,7 +22,7 @@ import type { OnTime } from "@/lib/badges";
 import { callParty, callsEnabled } from "@/lib/calls";
 import type { PublicProfile } from "@/lib/deals/queries";
 import type { HelperBadges } from "@/lib/engine";
-import { arriveBy, autoPickAt, categoryTrust, helperLate, liveOffers, ruleOf } from "@/lib/engine";
+import { TERMINAL_STATUSES, arriveBy, autoPickAt, categoryTrust, helperLate, liveOffers, ruleOf } from "@/lib/engine";
 import { fmtClock, fmtDateTime, fmtMoney } from "@/lib/format";
 import { describeEvent } from "@/lib/labels";
 import { googlePlaceUrl } from "@/lib/maps";
@@ -58,12 +58,15 @@ export function ContactRow({
   canCall,
   t,
   withHelper = null,
+  quiet = false,
 }: {
   dealId: string;
   unread: number;
   canCall: boolean;
   t: T;
   withHelper?: string | null;
+  /** the task has ended: chat stays readable but is no longer the screen's main action */
+  quiet?: boolean;
 }) {
   // the customer talking to one applicant (before choosing) opens that applicant's conversation
   const href = withHelper ? `/chat/${dealId}?with=${withHelper}` : `/chat/${dealId}`;
@@ -74,7 +77,7 @@ export function ContactRow({
           <Ico as={Phone} /> {t("call.voice")}
         </Link>
       )}
-      <Link href={href} className={`${btn.small} relative w-full`}>
+      <Link href={href} className={`${quiet ? btn.secondary : btn.small} relative w-full`}>
         <Ico as={MessageCircle} /> {t("chat.open")}
         {unread > 0 && (
           <span className="rounded-full bg-danger px-2 py-0.5 text-caption font-bold text-white">{t("chat.unread", { n: unread })}</span>
@@ -190,7 +193,13 @@ export function DealView(p: DealViewProps) {
           t={t}
           action={
             p.chat ? (
-              <ContactRow dealId={deal.id} unread={p.chat.unread} canCall={callsEnabled() && callParty(deal, p.viewerId) !== null} t={t} />
+              <ContactRow
+                dealId={deal.id}
+                unread={p.chat.unread}
+                canCall={callsEnabled() && callParty(deal, p.viewerId) !== null}
+                t={t}
+                quiet={TERMINAL_STATUSES.includes(deal.status)}
+              />
             ) : undefined
           }
         />
@@ -483,7 +492,8 @@ export function DealView(p: DealViewProps) {
         </section>
       )}
 
-      {deal.receiptAmount !== null && deal.itemBudget > 0 && !topUpPending && (
+      {/* a 0₮ receipt (customer paid the shop) said "0₮ · within budget ✓" — the history already explains it */}
+      {deal.receiptAmount !== null && deal.receiptAmount > 0 && deal.itemBudget > 0 && !topUpPending && (
         <Card>
           <p className="font-semibold">{t("deal.receipt", { amount: fmtMoney(deal.receiptAmount) })}</p>
           {deal.receiptAmount <= deal.itemBudget && (

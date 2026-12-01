@@ -7,7 +7,7 @@ import { fmtDateTime } from "@/lib/format";
 import { reportProblem, sendSos } from "@/app/(app)/safety/actions";
 import { BottomSheet, SubmitButton, type ActionResult } from "./sheet";
 import { Note, btn, chipClass, field, fieldLabel } from "./ui";
-import { Ambulance, Phone } from "lucide-react";
+import { Ambulance, ChevronRight, Flag, Phone } from "lucide-react";
 import { Ico } from "@/components/icon";
 import { getCurrentPositionWithFallback } from "@/lib/location-client";
 
@@ -35,7 +35,15 @@ function currentPosition(): Promise<{ lat: number; lng: number; accuracy: number
  * with the phone's position) while the two people may meet, and "Report a problem" always.
  * Neither tells the other person.
  */
-export function SafetyBar({ dealId, showSos, live }: { dealId: string; showSos: boolean; live: { since: number; acknowledged: boolean } | null }) {
+export function SafetyBar({
+  dealId,
+  showSos,
+  live,
+}: {
+  dealId: string;
+  showSos: boolean;
+  live: { since: number; acknowledged: boolean } | null;
+}) {
   const t = useT();
   const locale = useLocale();
   const [sosOpen, setSosOpen] = useState(false);
@@ -63,9 +71,7 @@ export function SafetyBar({ dealId, showSos, live }: { dealId: string; showSos: 
   return (
     <section className="flex flex-col gap-2" aria-label={t("safety.title")}>
       {live && (
-        <Note tone="bad">
-          {live.acknowledged ? t("safety.liveAck") : t("safety.liveSent", { when: fmtDateTime(live.since, locale) })}
-        </Note>
+        <Note tone="bad">{live.acknowledged ? t("safety.liveAck") : t("safety.liveSent", { when: fmtDateTime(live.since, locale) })}</Note>
       )}
       <div className="flex items-center gap-2">
         {showSos && (
@@ -73,9 +79,22 @@ export function SafetyBar({ dealId, showSos, live }: { dealId: string; showSos: 
             🆘 {t("safety.sos")}
           </button>
         )}
-        <button type="button" onClick={() => setReportOpen(true)} className={`${btn.text} ${showSos ? "" : "self-start"}`}>
-          {t("safety.report")}
-        </button>
+        {showSos ? (
+          <button type="button" onClick={() => setReportOpen(true)} className={btn.text}>
+            {t("safety.report")}
+          </button>
+        ) : (
+          // alone it read as a stray heading between cards (UX review 2026-12-01): a proper row instead
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="press flex min-h-14 w-full items-center gap-3 rounded-card bg-bg px-4 text-left text-body font-semibold shadow-card"
+          >
+            <Flag aria-hidden size={18} className="text-ink-2" />
+            <span className="flex-1">{t("safety.report")}</span>
+            <ChevronRight aria-hidden size={18} className="text-ink-3" />
+          </button>
+        )}
       </div>
 
       <BottomSheet open={sosOpen} onClose={() => setSosOpen(false)} title={t("safety.sosTitle")}>
@@ -126,7 +145,14 @@ export function SafetyBar({ dealId, showSos, live }: { dealId: string; showSos: 
               <legend className="mb-2 text-body font-medium text-ink-2">{t("safety.whatHappened")}</legend>
               <div className="flex flex-wrap gap-2">
                 {REPORT_KINDS.map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={chipClass(kind === k)}>
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === k}
+                    onClick={() => setKind(k)}
+                    className={chipClass(kind === k)}
+                  >
                     {t(`safety.kinds.${k}`)}
                   </button>
                 ))}

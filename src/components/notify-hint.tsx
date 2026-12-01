@@ -34,7 +34,9 @@ export function NotifyHint() {
     try {
       // "Later" hides it on this device for a week
       if (Number(localStorage.getItem(LATER) ?? 0) > Date.now()) return;
-    } catch { /* storage unavailable */ }
+    } catch {
+      /* storage unavailable */
+    }
     navigator.serviceWorker
       .register("/sw.js")
       .then((reg) => reg.pushManager.getSubscription())
@@ -52,7 +54,9 @@ export function NotifyHint() {
     try {
       if ((await Notification.requestPermission()) !== "granted") return setState("hidden");
       const reg = await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey as string) }));
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey as string) }));
       const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
       await savePush({ endpoint: j.endpoint, keys: j.keys });
       setState("hidden");
@@ -64,7 +68,9 @@ export function NotifyHint() {
   const later = () => {
     try {
       localStorage.setItem(LATER, String(Date.now() + 7 * 86_400_000));
-    } catch { /* storage unavailable */ }
+    } catch {
+      /* storage unavailable */
+    }
     setState("hidden");
   };
 
@@ -79,10 +85,16 @@ export function NotifyHint() {
         <span className="block text-body font-semibold">{t("notifyHint.title")}</span>
         <span className="block text-meta leading-snug text-ink-2">{t("notifyHint.body")}</span>
       </span>
-      <button type="button" disabled={state === "busy"} onClick={turnOn} className={`${btn.primary} order-last w-full flex-none px-4 sm:order-none sm:w-auto`}>
+      {/* compact dark button (2026-12-01): the orange one competed with the screen's main action */}
+      <button type="button" disabled={state === "busy"} onClick={turnOn} className={`${btn.small} flex-none`}>
         {t("notifyHint.go")}
       </button>
-      <button type="button" aria-label={t("install.dismiss")} onClick={later} className="-ml-1 flex h-11 w-9 flex-none items-center justify-center text-ink-3">
+      <button
+        type="button"
+        aria-label={t("install.dismiss")}
+        onClick={later}
+        className="-ml-1 flex h-11 w-9 flex-none items-center justify-center text-ink-3"
+      >
         <X aria-hidden size={18} />
       </button>
     </section>
