@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, DEFAULT_DETAILS, apply, createErrand, lowestMinFee, quoteFee, taskMinFee, type CategoryId, type EngineConfig, type ErrandDeal } from "../index";
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_DETAILS,
+  apply,
+  createErrand,
+  lowestMinFee,
+  quoteFee,
+  taskMinFee,
+  type CategoryId,
+  type EngineConfig,
+  type ErrandDeal,
+} from "../index";
 
 /** Minimums per kind (owner, 2026-11-17): rubbish cheaper than shopping, hard labour higher, day jobs by the hour, the trip on top. */
 const cfg: EngineConfig = {
@@ -27,7 +38,7 @@ describe("each kind has its own floor", () => {
 
   it("the trip and the night extra come on top", () => {
     expect(taskMinFee("shop", d({ km: 4 }), NOON, cfg)).toBe(5000 + 4500); // 3 km beyond the first
-    expect(taskMinFee("shop", d({ km: 4, roundTrip: true }), NOON, cfg)).toBe(5000 + 4500 + 6000); // the way back = the way there
+    expect(taskMinFee("shop", d({ km: 4, roundTrip: true }), NOON, cfg)).toBe(5000 + 4500); // coming back: suggestion only (2026-12-01)
     expect(taskMinFee("trash", d(), NIGHT, cfg)).toBe(3000 + cfg.nightFee);
   });
 
@@ -41,7 +52,18 @@ describe("each kind has its own floor", () => {
 describe("posting and bargaining use the task's own floor", () => {
   const post = (category: CategoryId, fee: number, extra: Partial<typeof DEFAULT_DETAILS> = {}) =>
     createErrand(
-      { id: `T-${category}-${fee}`, title: "t", description: "d", category, mode: "now", address: "a", itemBudget: 0, fee, customerId: "c1", details: d(extra) },
+      {
+        id: `T-${category}-${fee}`,
+        title: "t",
+        description: "d",
+        category,
+        mode: "now",
+        address: "a",
+        itemBudget: 0,
+        fee,
+        customerId: "c1",
+        details: d(extra),
+      },
       { now: NOON, actor: { kind: "user", id: "c1", role: "customer" } },
       cfg,
     ).deal;
@@ -55,7 +77,9 @@ describe("posting and bargaining use the task's own floor", () => {
   it("a helper's counter-price is checked against the task's saved floor", () => {
     const task = post("carry", 12000) as ErrandDeal;
     const helper = { kind: "user" as const, id: "h1", role: "helper" as const, helperApproved: true, categories: ["carry" as CategoryId] };
-    expect(() => apply(task, { type: "apply", note: "", price: 9000 }, { now: NOON + 60_000, actor: helper })).toThrow("Minimum fee is ₮10000");
+    expect(() => apply(task, { type: "apply", note: "", price: 9000 }, { now: NOON + 60_000, actor: helper })).toThrow(
+      "Minimum fee is ₮10000",
+    );
     expect(apply(task, { type: "apply", note: "", price: 11000 }, { now: NOON + 60_000, actor: helper }).deal.status).toBe("open");
   });
 });

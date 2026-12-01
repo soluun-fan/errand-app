@@ -27,8 +27,8 @@ export function PriceChangeCard({
   action: FormAction;
   pay: ReactNode | null;
   t: T;
-  /** Lengths the job can change to, each with its price at the Ops rate (2026-12-01; worked out by the page). */
-  timeOptions?: { minutes: number; fee: number }[];
+  /** Lengths (minutes) the job can change to (2026-12-01); the person names the price. */
+  timeOptions?: number[];
 }) {
   if (deal.status !== "matched" && deal.status !== "in_progress" && deal.status !== "check") return null;
   // after "done" (2026-11-24): settle a problem between you first — only a lower price, by agreement
@@ -63,7 +63,8 @@ export function PriceChangeCard({
   );
 
   const dur = (m: number) => (m >= 60 ? t("price.hours", { n: m / 60 }) : t("price.min", { n: m }));
-  // "change the job's time" (2026-12-01): pick a new length; the price follows the Ops rate, the other side agrees
+  // "change the job's time" (2026-12-01): pick a new length and name your own price (owner: "the person
+  // should decide it" — no automatic price); the other side agrees. Never below the task minimum.
   const timeSheet =
     timeOptions.length > 0 ? (
       <ConfirmSheet
@@ -76,21 +77,24 @@ export function PriceChangeCard({
         confirmLabel={t("price.counterSend")}
       >
         <fieldset className="flex flex-col gap-2">
-          <legend className="sr-only">{t("timeChange.title")}</legend>
-          {timeOptions.map((o, i) => (
-            <label
-              key={o.minutes}
-              className="flex min-h-12 items-center gap-3 rounded-input border border-line px-3 has-[:checked]:border-ink"
-            >
-              <input type="radio" name="minutes" value={o.minutes} defaultChecked={i === 0} required className="h-5 w-5 accent-ink" />
-              <span className="flex-1 font-semibold">{dur(o.minutes)}</span>
-              <span className={`tabular-nums ${o.fee > deal.fee ? "text-brand-ink" : "text-held"}`}>
-                {o.fee > deal.fee ? "+" : "−"}
-                {fmtMoney(Math.abs(o.fee - deal.fee))}
-              </span>
+          <legend className={fieldLabel}>{t("timeChange.newLength")}</legend>
+          {timeOptions.map((m, i) => (
+            <label key={m} className="flex min-h-12 items-center gap-3 rounded-input border border-line px-3 has-[:checked]:border-ink">
+              <input type="radio" name="minutes" value={m} defaultChecked={i === 0} required className="h-5 w-5 accent-ink" />
+              <span className="flex-1 font-semibold">{dur(m)}</span>
             </label>
           ))}
         </fieldset>
+        <label className={fieldLabel}>
+          {t("timeChange.newPrice")}
+          <input
+            name="price"
+            inputMode="numeric"
+            defaultValue={String(deal.fee)}
+            className={`${field} text-title-lg font-bold tabular-nums`}
+            required
+          />
+        </label>
       </ConfirmSheet>
     ) : null;
   const timeLine =

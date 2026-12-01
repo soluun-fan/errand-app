@@ -226,7 +226,9 @@ export const en = {
   timeChange: {
     propose: "Change the job's time",
     title: "Change how long the job takes",
-    body: "Now: {time} for {amount}. Pick the new length — the price follows our rate per 30 minutes. {name} has to agree.",
+    body: "Now: {time} for {amount}. Pick the new length and the price you think is fair. {name} has to agree.",
+    newLength: "New length",
+    newPrice: "New price (the whole job)",
     line: "Time: {from} → {to}",
   },
   comeLater: {
@@ -242,6 +244,18 @@ export const en = {
     absentFrom: "You can report that the customer isn't there from {time} (when they're due).",
     ifChosen: "If you're chosen: {n} min to arrive after the customer pays ({km} km from you)",
     ifChosenNoKm: "If you're chosen: {n} min to arrive after the customer pays",
+  },
+  contactShare: {
+    share: "Share my phone number for this job",
+    title: "Show your number to {name}?",
+    body: "For a normal phone call when data runs out. {name} sees your number until the job ends — they may keep it after, so share only if you're comfortable. Never agree to pay outside the app.",
+    confirm: "Share my number",
+    youShared: "You shared your number with {name}.",
+    stop: "Stop sharing",
+    call: "Call {name} · {phone}",
+    noPhone: "We don't have a phone number for your account.",
+    sharedTitle: "{name} shared their phone number",
+    sharedBody: "{title}: you can call them by phone now, even without data.",
   },
   tabs: {
     navigation: "Main navigation",
@@ -1308,6 +1322,8 @@ export const en = {
     trackingOff: "Waiting for the helper's location — their phone hasn't sent it yet",
     trackingWaiting: "Waiting for the helper's first location update",
     trackingStale: "Location updates paused — waiting for a fresh position",
+    lastSeen:
+      "{name}'s phone isn't sending (no data, or the app is closed) · last seen {n} min ago. The route catches up when they're back online.",
     trackingUnavailable: "Live location is temporarily unavailable",
     helperLive: "Live position of your helper (updates every ~30 s)",
     pinLabel: "Map: move it so the pin sits on the place",

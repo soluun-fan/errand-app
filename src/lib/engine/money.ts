@@ -118,7 +118,8 @@ export function careTimeOk(startMs: number, minutes: number, cfg: EngineConfig =
 
 /**
  * This task's lowest price (owner, 2026-11-17): the kind's own minimum — or, for hourly kinds, the
- * hourly floor × hours — plus the trip (distance beyond the included km, and the way back) and the
+ * hourly floor × hours — plus the way there (distance beyond the included km; coming back is only in
+ * the suggestion, 2026-12-01) and the
  * night extra; a second person doubles the labour part. The customer names any price at or above it.
  */
 export function taskMinFee(
@@ -132,9 +133,8 @@ export function taskMinFee(
   let labour = hourly ? ceilStep((hourly * minutes) / 60, cfg) : (cfg.kindMinFee[category] ?? cfg.minFee);
   if (d.people === 2) labour *= 2;
   const km = Number.isFinite(d.km) && d.km > 0 ? d.km : 0;
-  const trip =
-    roundStep(Math.max(0, km - cfg.includedKm) * cfg.perKm, cfg) +
-    (d.roundTrip && km > 0 ? roundStep(bps(km * cfg.perKm, cfg.roundTripBps), cfg) : 0);
+  // the way there only: coming back is in the suggested price, and the customer decides (2026-12-01)
+  const trip = roundStep(Math.max(0, km - cfg.includedKm) * cfg.perKm, cfg);
   return labour + trip + (atMs !== undefined && isNight(atMs, cfg) ? cfg.nightFee : 0);
 }
 
@@ -216,10 +216,10 @@ export function quoteFee(category: CategoryId, d: ErrandDetails, cfg: EngineConf
   const extraKm = Math.max(0, km - cfg.includedKm);
   const distance = roundStep(extraKm * cfg.perKm, cfg);
   if (distance > 0) lines.push({ key: "distance", amount: distance, qty: extraKm });
-  if (d.roundTrip && km > 0) {
-    // Return leg: the same distance again (roundTripBps, 100% by default), rounded to the fee step;
-    // the included km only ever covers the way there.
-    const back = roundStep(bps(km * cfg.perKm, cfg.roundTripBps), cfg);
+  if (d.roundTrip && distance > 0) {
+    // Return leg (owner, 2026-12-01: "double the travel price — as a suggestion, the user decides"):
+    // the way there again (roundTripBps, 100% by default). Part of the suggestion only, not the minimum.
+    const back = roundStep(bps(distance, cfg.roundTripBps), cfg);
     if (back > 0) lines.push({ key: "roundTrip", amount: back });
   }
   if (d.tools) lines.push({ key: "tools", amount: cfg.toolsFee });
@@ -243,24 +243,4 @@ export function priceRange(recommended: number, atMs: number, cfg: EngineConfig 
 /** The highest counter-offer a helper may send on a task posted at `postedFee`. */
 export function counterMaxFor(postedFee: number, cfg: EngineConfig = DEFAULT_CONFIG): number {
   return Math.max(postedFee, floorStep(bps(postedFee, 10_000 + cfg.counterUpBps), cfg));
-}
-
-/**
- * The price for changing a job's length (2026-12-01, owner: "able to change the approximate
- * duration… no wrongful penalty on both sides"): each 30 minutes more adds the Ops rate for 30
- * minutes (hourly kinds: their hourly floor), two people count twice; less time takes it off again,
- * never below the task's minimum. Pure; the other side still has to agree.
- */
-export function timeChangeFee(
-  deal: { category: CategoryId; fee: number; details: Pick<ErrandDetails, "minutes" | "people" | "minFee"> },
-  toMinutes: number,
-  cfg: EngineConfig = DEFAULT_CONFIG,
-): number {
-  const diff = toMinutes - deal.details.minutes;
-  if (diff === 0) return deal.fee;
-  const hourly = cfg.kindMinHourly[deal.category];
-  const per =
-    (hourly ? ceilStep((hourly * Math.abs(diff)) / 60, cfg) : Math.ceil(Math.abs(diff) / 30) * cfg.perHalfHour) *
-    (deal.details.people === 2 ? 2 : 1);
-  return diff > 0 ? deal.fee + per : Math.max(deal.details.minFee ?? 0, deal.fee - per);
 }

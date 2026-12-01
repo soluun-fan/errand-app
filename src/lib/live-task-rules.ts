@@ -1,4 +1,4 @@
-import { arriveBy, helperLate, timeChangeFee, type EngineConfig, type ErrandDeal } from "@/lib/engine";
+import { arriveBy, helperLate, type ErrandDeal } from "@/lib/engine";
 
 /**
  * "Live" = a helper is chosen and paid for and the job is happening (owner, 2026-12-01: while a task
@@ -29,14 +29,10 @@ export function liveLine(d: ErrandDeal, now: number): LiveLine {
 
 /**
  * The lengths a running job can change to (2026-12-01): 30, 60 or 90 minutes more, or 30 less,
- * within 30 min – 8 h, each priced at the Ops rate. Only before the job is done; none for booked
- * care shifts' limits beyond 8 h. Pure (both task screens show the same list).
+ * within 30 min – 8 h; only before the job is done. The person proposing names the price.
  */
-export function timeOptions(d: ErrandDeal, cfg: EngineConfig): { minutes: number; fee: number }[] {
+export function timeOptions(d: ErrandDeal): number[] {
   if (d.status !== "matched" && d.status !== "in_progress") return [];
   const m = d.details.minutes;
-  return [m + 30, m + 60, m + 90, m - 30]
-    .filter((x) => x >= 30 && x <= 480)
-    .map((minutes) => ({ minutes, fee: timeChangeFee(d, minutes, cfg) }))
-    .filter((o) => o.fee !== d.fee || o.minutes < m);
+  return [m + 30, m + 60, m + 90, m - 30].filter((x) => x >= 30 && x <= 480);
 }

@@ -1,5 +1,7 @@
 "use server";
 import { arriveKmFor } from "@/lib/arrive";
+import { cleanTrail } from "@/lib/trail-rules";
+import { shareMyNumber, stopSharing } from "@/lib/contact-share";
 import type { Database } from "@/lib/db/database.types";
 
 import { refresh } from "next/cache";
@@ -41,7 +43,6 @@ import {
 import { hadCareCall } from "@/lib/chat";
 import { maskContacts } from "@/lib/chat-rules";
 import { pricingConfig } from "@/lib/pricing";
-import { timeChangeFee } from "@/lib/engine";
 import { fmtMoney } from "@/lib/format";
 import {
   MAX_PROGRESS_PROOFS,
@@ -141,6 +142,23 @@ export async function updateWorkerLocation(rawLat: number, rawLng: number): Prom
   const pos = parseOr(LatLng, { lat: rawLat, lng: rawLng });
   if (!viewer.actor.helperApproved || !pos) throw new Error("Location unavailable");
   return saveWorkerLocation(viewer.profile.id, pos);
+}
+
+/**
+ * Positions the phone kept while it had no data (offline trail, 2026-12-01): stored as "sent late"
+ * for the jobs this helper is sharing location on, only from when sharing began (the database checks).
+ */
+export async function uploadTrail(points: unknown): Promise<number> {
+  const viewer = await helperViewer();
+  const trail = cleanTrail(points);
+  if (trail.length === 0) return 0;
+  const { data } = await createAdminClient()
+    .rpc("record_job_trail", {
+      p_helper: viewer.profile.id,
+      p_points: trail.map((p) => ({ lat: p.lat, lng: p.lng, at: new Date(p.at).toISOString() })),
+    })
+    .throwOnError();
+  return Number(data ?? 0);
 }
 
 export async function setJobLocationSharing(dealId: string, enabled: boolean): Promise<boolean> {
@@ -312,6 +330,27 @@ export async function jobAction(_prev: ActionResult, form: FormData): Promise<Ac
   const intent = String(form.get("intent") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(dealId)) return { error: t("common.notFound") };
 
+  // your own number, for this live job only (2026-12-01)
+  if (intent === "share_number" || intent === "unshare_number") {
+    const deal = await loadDeal(db, dealId);
+    if (!deal || deal.type !== "errand" || deal.helperId !== viewer.profile.id) return { error: t("common.notFound") };
+    if (intent === "unshare_number") await stopSharing(deal.id, viewer.profile.id);
+    else {
+      const r = await shareMyNumber(deal, viewer.profile.id);
+      if (r === "no_phone") return { error: t("contactShare.noPhone") };
+      if (r !== "ok") return { error: t("error.changed") };
+      await notify([deal.customerId], {
+        title: "contactShare.sharedTitle",
+        body: "contactShare.sharedBody",
+        params: { name: viewer.profile.name || "—", title: deal.title },
+        url: `/tasks/${deal.id}`,
+        tag: `task-${deal.id}`,
+      }).catch(() => undefined);
+    }
+    refresh();
+    return {};
+  }
+
   // At the till (2026-11-27): the customer pays the shop from their phone, by the QR the helper sends
   // in the chat. On a "buy for me" job nothing is then repaid to the helper; the budget goes back.
   if (intent === "customer_pays_shop") {
@@ -443,11 +482,12 @@ export async function jobAction(_prev: ActionResult, form: FormData): Promise<Ac
       const target = await loadDeal(db, dealId);
       cmd = { type: "accept_counter", arriveKm: target?.type === "errand" ? await arriveKmFor(viewer.profile.id, target) : undefined };
     } else if (intent === "propose_time") {
-      // a new length for the job; the price follows the Ops rate, worked out here (2026-12-01)
+      // a new length for the job at the price this person names (owner: "the person should decide it");
+      // the engine keeps it at or above the task minimum, and more time never costs less
       const minutes = Number(form.get("minutes"));
-      const target = await loadDeal(db, dealId);
-      if (target?.type !== "errand" || !Number.isInteger(minutes)) return { error: t("error.changed") };
-      cmd = { type: "propose_price", price: timeChangeFee(target, minutes, await pricingConfig()), minutes };
+      const price = parsePrice(form.get("price"));
+      if (!Number.isInteger(minutes) || price === null || price > (await getControls()).maxDealAmount) return { error: t("price.invalid") };
+      cmd = { type: "propose_price", price, minutes };
     } else if (intent === "propose_price") {
       const price = await named();
       if (price === null) return { error: t("job.quoteInvalid", { amount: fmtMoney(await taskFloor(dealId)) }) };

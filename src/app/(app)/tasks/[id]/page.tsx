@@ -9,7 +9,7 @@ import { organizationNames } from "@/lib/orgs";
 import { rankApplicants } from "@/lib/dispatch/rank";
 import { accessFor, hadCareCall, questionThreads, unreadCount } from "@/lib/chat";
 import { categoryTrust, liveOffers, ruleOf } from "@/lib/engine";
-import { pricingConfig } from "@/lib/pricing";
+import { contactShareFor } from "@/lib/contact-share";
 import { timeOptions } from "@/lib/live-task-rules";
 import { proofsFor } from "@/lib/proofs";
 import { firstAidHelpers, workedTogether } from "@/lib/care";
@@ -87,9 +87,8 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
     isCare ? workedTogether(deal.customerId, applicantIds) : Promise.resolve(new Set<string>()),
     isCare ? firstAidHelpers(applicantIds) : Promise.resolve(new Set<string>()),
   ]);
-  // fair time (2026-12-01): lengths the running job can change to, at today's Ops rate
-  const timeOpts =
-    isCustomer && (deal.status === "matched" || deal.status === "in_progress") ? timeOptions(deal, await pricingConfig()) : [];
+  // fair time (2026-12-01): lengths the running job can change to; the person names the price
+  const timeOpts = isCustomer && (deal.status === "matched" || deal.status === "in_progress") ? timeOptions(deal) : [];
   const helperLocation =
     isCustomer && deal.helperId && deal.status === "in_progress" ? await customerJobLocation(deal.id, viewer.profile.id) : null;
   // SOS + report a problem: for the two people on the task once a helper is chosen
@@ -161,6 +160,7 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
         organizations={await organizationNames([deal.payeeOrgId, ...deal.offers.map((o) => o.orgId)])}
         helperLocation={helperLocation}
         timeOptions={timeOpts}
+        contactShare={isCustomer ? await contactShareFor(deal, viewer.profile.id) : null}
         delayOptions={
           isCustomer && deal.status === "matched"
             ? [15, 30, 60].filter((n) => (deal.customerDelayMinutes ?? 0) + n <= ruleOf(deal, "maxCustomerDelayMinutes"))

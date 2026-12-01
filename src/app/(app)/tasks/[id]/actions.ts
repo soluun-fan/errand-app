@@ -1,6 +1,7 @@
 "use server";
 
 import { arriveKmFor } from "@/lib/arrive";
+import { shareMyNumber, stopSharing } from "@/lib/contact-share";
 import { refresh } from "next/cache";
 import { isOnboarded } from "@/lib/legal-rules";
 import { redirect } from "next/navigation";
@@ -16,7 +17,7 @@ import { getDealForViewer } from "@/lib/deals/queries";
 import { notifyChosen, resendAfterRaise, restartDispatch, runDispatch } from "@/lib/dispatch/run";
 import { alertOpsIfReview } from "@/lib/standards-tick";
 import { notify } from "@/lib/push";
-import { EngineError, amountDue, arriveBy, categoryTrust, timeChangeFee, type Command, type ErrandDeal } from "@/lib/engine";
+import { EngineError, amountDue, arriveBy, categoryTrust, type Command, type ErrandDeal } from "@/lib/engine";
 import { workedTogether } from "@/lib/care";
 import { getRules } from "@/lib/rules";
 import { hadCareCall } from "@/lib/chat";
@@ -40,7 +41,6 @@ import { parsePrice } from "@/lib/price-input";
 import { adminIds, getControls, isPausedError, payinBlock, type PayinBlock } from "@/lib/safety";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fmtClock, fmtMoney } from "@/lib/format";
-import { pricingConfig } from "@/lib/pricing";
 
 const DISPUTE_NOTE_MIN = 20;
 
@@ -59,6 +59,28 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
 
   try {
     switch (intent) {
+      case "share_number":
+      case "unshare_number": {
+        // your own number, for this live job only (2026-12-01)
+        const deal = await loadDeal(db, dealId);
+        if (!deal || deal.type !== "errand" || deal.customerId !== viewer.profile.id) return { error: t("common.notFound") };
+        if (intent === "unshare_number") {
+          await stopSharing(deal.id, viewer.profile.id);
+          break;
+        }
+        const r = await shareMyNumber(deal, viewer.profile.id);
+        if (r === "no_phone") return { error: t("contactShare.noPhone") };
+        if (r !== "ok") return { error: t("error.changed") };
+        if (deal.helperId)
+          await notify([deal.helperId], {
+            title: "contactShare.sharedTitle",
+            body: "contactShare.sharedBody",
+            params: { name: viewer.profile.name || "—", title: deal.title },
+            url: `/jobs/${deal.id}`,
+            tag: `job-${deal.id}`,
+          }).catch(() => undefined);
+        break;
+      }
       case "direct_paid": {
         // fee-only task: the customer says they paid the helper directly
         const deal = await loadDeal(db, dealId);
@@ -228,11 +250,13 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
           const arriveKm = target?.type === "errand" ? await arriveKmFor(helperId, target) : undefined;
           cmd = { type: "choose", helperId, arriveKm };
         } else if (intent === "propose_time") {
-          // a new length for the job; the price follows the Ops rate, worked out here (2026-12-01)
+          // a new length for the job at the price this person names (owner: "the person should decide it");
+          // the engine keeps it at or above the task minimum, and more time never costs less
           const minutes = Number(form.get("minutes"));
-          const target = await loadDeal(db, dealId);
-          if (target?.type !== "errand" || !Number.isInteger(minutes)) return { error: t("error.changed") };
-          cmd = { type: "propose_price", price: timeChangeFee(target, minutes, await pricingConfig()), minutes };
+          const price = parsePrice(form.get("price"));
+          if (!Number.isInteger(minutes) || price === null || price > (await getControls()).maxDealAmount)
+            return { error: t("price.invalid") };
+          cmd = { type: "propose_price", price, minutes };
         } else if (intent === "customer_delay") {
           const minutes = Number(form.get("minutes"));
           if (![15, 30, 60].includes(minutes)) return { error: t("error.generic") };

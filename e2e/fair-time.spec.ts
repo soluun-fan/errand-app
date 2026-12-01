@@ -98,7 +98,9 @@ test("'customer isn't here' waits for the booked time", async ({ browser }, info
   await h.ctx.close();
 });
 
-test("the helper asks for more time on the job; the customer sees the new length and price and agrees", async ({ browser }, info) => {
+test("the helper asks for more time at their own price; the customer sees the new length and price and agrees", async ({
+  browser,
+}, info) => {
   const id = await task({ title: "[verify] fair time length", started: true });
   const before = await errand(id);
   const h = await as(browser, PHONES.bat);
@@ -106,7 +108,10 @@ test("the helper asks for more time on the job; the customer sees the new length
   await h.page.getByRole("button", { name: "Ажлын хугацааг өөрчлөх" }).click();
   const sheet = h.page.locator("dialog[open]");
   await h.page.screenshot({ path: info.outputPath("helper-time-sheet.png") });
+  // the helper names the price for the extra time themselves (owner: "the person should decide it")
+  await sheet.getByLabel(/Шинэ үнэ/).fill(String(before.fee + 4000));
   await sheet.getByRole("button", { name: "Үнээ илгээх" }).click();
+  await expect.poll(async () => (await errand(id)).priceChange?.fee, { timeout: 30_000 }).toBe(before.fee + 4000);
   await expect.poll(async () => (await errand(id)).priceChange?.minutes, { timeout: 30_000 }).toBe(before.details.minutes + 30);
   await h.ctx.close();
 

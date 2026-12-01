@@ -1,3 +1,4 @@
+import type { ContactShareView } from "@/lib/contact-share";
 import { type FormAction } from "@/components/sheet";
 import type { Locale, T } from "@/i18n";
 import type { OnTime } from "@/lib/badges";
@@ -39,8 +40,10 @@ export interface DealViewProps {
   ranked?: { helperId: string; distanceKm: number | null; rating: number; ratingCount: number; completed: number; reliability: number }[];
   /** How the customer sorts the applicants (the recommendation stays marked either way). */
   applicantSort?: ApplicantSort;
-  /** Lengths the job can change to, priced at the Ops rate (2026-12-01). */
-  timeOptions?: { minutes: number; fee: number }[];
+  /** "Share my number" on a live job: what I've shared and the other person's number if they shared it (2026-12-01). */
+  contactShare?: ContactShareView | null;
+  /** Lengths (minutes) the job can change to (2026-12-01); the person names the price. */
+  timeOptions?: number[];
   /** "Come later" choices still within the Ops limit (customer, before the job starts). */
   delayOptions?: number[];
   /** Live helper position during the job (customer only). */

@@ -4,10 +4,46 @@ import Link from "next/link";
 import { ChevronRight, MapPinOff } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { getWorkerLocationState, setJobLocationSharing, updateWorkerLocation } from "@/app/(app)/jobs/actions";
+import { getWorkerLocationState, setJobLocationSharing, updateWorkerLocation, uploadTrail } from "@/app/(app)/jobs/actions";
+import { addTrailPoint, type TrailPoint } from "@/lib/trail-rules";
 import { startLocationUpdates, type LocationStatus } from "@/lib/location-client";
 import type { WorkerLocationState } from "@/lib/location-rules";
 import { useT } from "@/i18n/client";
+
+/** Positions taken on a job while the phone had no data, waiting to be sent (offline trail). */
+const TRAIL_KEY = "job-trail";
+function readTrail(): TrailPoint[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(TRAIL_KEY) ?? "[]") as unknown;
+    return Array.isArray(v) ? (v as TrailPoint[]) : [];
+  } catch {
+    return [];
+  }
+}
+function queueTrailPoint(p: TrailPoint) {
+  try {
+    localStorage.setItem(TRAIL_KEY, JSON.stringify(addTrailPoint(readTrail(), p)));
+  } catch {
+    /* storage full or blocked: the live trail simply has a gap */
+  }
+}
+let flushing = false;
+async function flushTrail() {
+  if (flushing) return;
+  const waiting = readTrail();
+  if (waiting.length === 0) return;
+  flushing = true;
+  try {
+    await uploadTrail(waiting);
+    // keep anything recorded while this was sending
+    const sent = new Set(waiting.map((p) => p.at));
+    localStorage.setItem(TRAIL_KEY, JSON.stringify(readTrail().filter((p) => !sent.has(p.at))));
+  } catch {
+    /* still offline or the server refused: try again with the next position */
+  } finally {
+    flushing = false;
+  }
+}
 
 const Context = createContext<{
   state: WorkerLocationState | null;
@@ -83,8 +119,15 @@ export function WorkerLocationProvider({ children, enabled }: { children: ReactN
     return startLocationUpdates(
       async (lat, lng) => {
         const version = revision.current;
-        const next = await updateWorkerLocation(lat, lng);
-        if (version === revision.current) setState(next);
+        try {
+          const next = await updateWorkerLocation(lat, lng);
+          if (version === revision.current) setState(next);
+        } catch (e) {
+          // no data on a job (2026-12-01): keep the point on the phone, send it when we're back
+          if (jobKey) queueTrailPoint({ lat, lng, at: Date.now() });
+          throw e;
+        }
+        if (jobKey) await flushTrail();
       },
       setStatus,
       jobKey ? 15_000 : 60_000,

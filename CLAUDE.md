@@ -33,7 +33,7 @@
 - Invariant on every release: `helperNet + refund + platform == held`. Sum of held deals == bank hold balance.
 - Reject illegal state transitions server-side. Each transition writes a timeline event (+ a ledger entry if money moves).
 - Money in only through the payment provider (wire.mn; mock in dev). Helper earnings are withdraw-only, paid only to their own checked bank account; never call them "wallet/balance", never "цалин/ажилтан" (helpers are contractors). Every amount is an Ops setting, not a constant.
-- Phone numbers never shown in plain text; chat masks them.
+- Phone numbers never shown in plain text; chat masks them. Only exception: a person may share their own number with the other side of a live job (2026-12-01, `contact_shares`).
 - All strings via i18n (`mn` default, `en`).
 
 ## Where things are (built)

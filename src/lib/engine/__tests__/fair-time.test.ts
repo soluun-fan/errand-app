@@ -10,7 +10,6 @@ import {
   createErrand,
   customerReadyAt,
   helperLate,
-  timeChangeFee,
   type Command,
   type EngineConfig,
   type ErrandDeal,
@@ -151,16 +150,6 @@ describe("'customer isn't here'", () => {
 });
 
 describe("changing the job's length", () => {
-  it("prices it from the Ops rate per 30 minutes, never below the task minimum", () => {
-    const d = paid();
-    const base = { category: d.category, fee: d.fee, details: { ...d.details, minutes: 60 } };
-    expect(timeChangeFee(base, 120, cfg)).toBe(d.fee + 6000);
-    expect(timeChangeFee(base, 90, cfg)).toBe(d.fee + 3000);
-    expect(timeChangeFee(base, 30, cfg)).toBe(Math.max(d.details.minFee ?? 0, d.fee - 3000));
-    expect(timeChangeFee({ ...base, details: { ...base.details, people: 2 } }, 90, cfg)).toBe(d.fee + 6000);
-    expect(timeChangeFee(base, 60, cfg)).toBe(d.fee);
-  });
-
   it("more time: agreed, paid, then the task's duration and price change together", () => {
     let d = run(paid(), { type: "start" }, at(20), helper);
     const from = d.details.minutes;

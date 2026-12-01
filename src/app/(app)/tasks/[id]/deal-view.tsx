@@ -8,6 +8,7 @@ import { Ico } from "@/components/icon";
 import { InlineAction } from "@/components/inline-action";
 import { OfferCard, type OfferPerson } from "@/components/offer-card";
 import { PriceChangeCard } from "@/components/price-change-card";
+import { ContactShare } from "@/components/contact-share";
 import { ProofGallery } from "@/components/proof-gallery";
 import { ConfirmSheet } from "@/components/sheet";
 import { StatusBadge } from "@/components/status-badge";
@@ -203,6 +204,12 @@ export function DealView(p: DealViewProps) {
             ) : undefined
           }
         />
+      )}
+
+      {isCustomer && p.contactShare && (
+        <div className="px-5 pt-2">
+          <ContactShare dealId={deal.id} view={p.contactShare} otherName={helperName} action={p.action} t={t} />
+        </div>
       )}
 
       {deal.status === "matched" && arriveBy(deal) !== null && (

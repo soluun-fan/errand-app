@@ -266,6 +266,39 @@ export type Database = {
           },
         ];
       };
+      contact_shares: {
+        Row: {
+          deal_id: string;
+          user_id: string;
+          shared_at: string;
+        };
+        Insert: {
+          deal_id: string;
+          user_id: string;
+          shared_at?: string;
+        };
+        Update: {
+          deal_id?: string;
+          user_id?: string;
+          shared_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "contact_shares_deal_id_fkey";
+            columns: ["deal_id"];
+            isOneToOne: false;
+            referencedRelation: "deals";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "contact_shares_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       deal_reminders: {
         Row: {
           deal_id: string;
@@ -1369,6 +1402,7 @@ export type Database = {
           lat: number;
           lng: number;
           recorded_at: string;
+          sent_late: boolean;
         };
         Insert: {
           id?: never;
@@ -1377,6 +1411,7 @@ export type Database = {
           lat: number;
           lng: number;
           recorded_at?: string;
+          sent_late?: boolean;
         };
         Update: {
           id?: never;
@@ -1385,6 +1420,7 @@ export type Database = {
           lat?: number;
           lng?: number;
           recorded_at?: string;
+          sent_late?: boolean;
         };
         Relationships: [
           {
@@ -3885,6 +3921,13 @@ export type Database = {
           p_helper: string | null;
           p_lat: number | null;
           p_lng: number | null;
+        };
+        Returns: number;
+      };
+      record_job_trail: {
+        Args: {
+          p_helper: string | null;
+          p_points: Json | null;
         };
         Returns: number;
       };

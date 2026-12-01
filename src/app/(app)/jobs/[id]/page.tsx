@@ -51,7 +51,8 @@ import { SafetyBar } from "@/components/safety-bar";
 import { PriceChangeCard } from "@/components/price-change-card";
 import { timeOptions } from "@/lib/live-task-rules";
 import { arriveKmFor } from "@/lib/arrive";
-import { pricingConfig } from "@/lib/pricing";
+import { contactShareFor } from "@/lib/contact-share";
+import { ContactShare } from "@/components/contact-share";
 import { SOS_STATUSES } from "@/lib/incident-rules";
 import { CUSTOMER_TAGS } from "@/lib/labels";
 import { liveSos } from "@/lib/incidents";
@@ -424,6 +425,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const chatAccess = await accessFor(deal, viewer);
   const unread = chatAccess.canRead && chatAccess.threadHelperId ? await unreadCount(deal.id, chatAccess.threadHelperId, me) : null;
   const sos = mine ? await liveSos(deal.id, me) : null;
+  const contactShare = mine ? await contactShareFor(deal, me) : null;
 
   const pickupDirections =
     deal.pickupLocation || deal.pickupAddress ? googleDirectionsUrl(deal.pickupLocation ?? (deal.pickupAddress as string)) : undefined;
@@ -579,6 +581,10 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           />
         )
       )}
+      {/* a normal phone call when data runs out: each side may share their own number (2026-12-01) */}
+      {contactShare && (
+        <ContactShare dealId={deal.id} view={contactShare} otherName={customer?.name ?? t("deal.customer")} action={jobAction} t={t} />
+      )}
       {payee && (
         <Note tone="info">
           <Link href={`/orgs/${payee.id}`} className="font-semibold underline">
@@ -598,7 +604,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           action={jobAction}
           pay={null}
           t={t}
-          timeOptions={mine ? timeOptions(deal, await pricingConfig()) : []}
+          timeOptions={mine ? timeOptions(deal) : []}
         />
       )}
 
