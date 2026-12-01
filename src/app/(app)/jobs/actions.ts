@@ -1,4 +1,5 @@
 "use server";
+import { arriveKmFor } from "@/lib/arrive";
 import type { Database } from "@/lib/db/database.types";
 
 import { refresh } from "next/cache";
@@ -40,6 +41,7 @@ import {
 import { hadCareCall } from "@/lib/chat";
 import { maskContacts } from "@/lib/chat-rules";
 import { pricingConfig } from "@/lib/pricing";
+import { timeChangeFee } from "@/lib/engine";
 import { fmtMoney } from "@/lib/format";
 import {
   MAX_PROGRESS_PROOFS,
@@ -436,8 +438,17 @@ export async function jobAction(_prev: ActionResult, form: FormData): Promise<Ac
       const price = await named();
       if (price === null) return { error: t("job.quoteInvalid", { amount: fmtMoney(await taskFloor(dealId)) }) };
       cmd = intent === "quote" ? { type: "apply", note, price } : { type: "reprice", price };
-    } else if (intent === "accept_counter") cmd = { type: "accept_counter" };
-    else if (intent === "propose_price") {
+    } else if (intent === "accept_counter") {
+      // taking the customer's price assigns the job: their arrive-by includes the trip from here (2026-12-01)
+      const target = await loadDeal(db, dealId);
+      cmd = { type: "accept_counter", arriveKm: target?.type === "errand" ? await arriveKmFor(viewer.profile.id, target) : undefined };
+    } else if (intent === "propose_time") {
+      // a new length for the job; the price follows the Ops rate, worked out here (2026-12-01)
+      const minutes = Number(form.get("minutes"));
+      const target = await loadDeal(db, dealId);
+      if (target?.type !== "errand" || !Number.isInteger(minutes)) return { error: t("error.changed") };
+      cmd = { type: "propose_price", price: timeChangeFee(target, minutes, await pricingConfig()), minutes };
+    } else if (intent === "propose_price") {
       const price = await named();
       if (price === null) return { error: t("job.quoteInvalid", { amount: fmtMoney(await taskFloor(dealId)) }) };
       cmd = { type: "propose_price", price };

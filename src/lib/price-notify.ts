@@ -10,8 +10,22 @@ import { notify } from "@/lib/push";
 
 /** Tells the other side about a post-match price proposal or answer (shared with the helper's actions). */
 export async function notifyPriceChange(deal: ErrandDeal, cmd: Command, fromName: string, to: string, url: string): Promise<void> {
-  if (cmd.type === "propose_price") {
-    await notify([to], { title: "push.priceProposedTitle", body: "push.priceProposedBody", params: { name: fromName, fee: fmtMoney(cmd.price), title: deal.title }, url, tag: `price-${deal.id}` });
+  if (cmd.type === "propose_price" && cmd.minutes !== undefined) {
+    await notify([to], {
+      title: "push.timeProposedTitle",
+      body: "push.timeProposedBody",
+      params: { name: fromName, minutes: cmd.minutes, fee: fmtMoney(cmd.price), title: deal.title },
+      url,
+      tag: `price-${deal.id}`,
+    });
+  } else if (cmd.type === "propose_price") {
+    await notify([to], {
+      title: "push.priceProposedTitle",
+      body: "push.priceProposedBody",
+      params: { name: fromName, fee: fmtMoney(cmd.price), title: deal.title },
+      url,
+      tag: `price-${deal.id}`,
+    });
   } else if (cmd.type === "answer_price") {
     const agreed = cmd.accept;
     await notify([to], {
@@ -23,4 +37,3 @@ export async function notifyPriceChange(deal: ErrandDeal, cmd: Command, fromName
     });
   }
 }
-

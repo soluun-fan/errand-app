@@ -177,6 +177,12 @@ export interface EngineConfig {
   /** Unanswered extra-money request for items over budget: lapses after this long (2026-11-27). */
   topUpWaitMinutes: number;
   maxDelayMinutes: number;
+  /** Arrive-by from distance: getting-ready minutes before travel (Ops: platform_rules.arrive_prep_minutes). */
+  arrivePrepMinutes: number;
+  /** Arrive-by from distance: at most this many minutes (Ops: platform_rules.arrive_max_minutes). */
+  arriveMaxMinutes: number;
+  /** "Come later" from the customer: total minutes per job (Ops: platform_rules.max_customer_delay_minutes). */
+  maxCustomerDelayMinutes: number;
   titleMax: number;
   descriptionMax: number;
   /** Carrying up stairs without a lift: per floor above the first. */
@@ -257,6 +263,9 @@ export const DEFAULT_CONFIG: EngineConfig = {
   absentGraceMinutes: 10,
   topUpWaitMinutes: 30,
   maxDelayMinutes: 30,
+  arrivePrepMinutes: 15,
+  arriveMaxMinutes: 90,
+  maxCustomerDelayMinutes: 120,
   titleMax: 40,
   descriptionMax: 500,
   carryPerFloor: 1500,

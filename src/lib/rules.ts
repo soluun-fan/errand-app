@@ -64,6 +64,14 @@ export interface PlatformRules {
   /** An unanswered request to pay extra for items over budget lapses after this long (2026-11-27). */
   topUpWaitMinutes: number;
   maxDelayMinutes: number;
+  /** Fair time (2026-12-01): getting-ready minutes before travel when working out arrive-by… */
+  arrivePrepMinutes: number;
+  /** …at most this long to arrive in total… */
+  arriveMaxMinutes: number;
+  /** …the most "Come later" a customer can add per job… */
+  maxCustomerDelayMinutes: number;
+  /** …and how long before arrive-by the helper is warned. 0 = no warning. */
+  lateWarnMinutes: number;
 }
 
 interface Row {
@@ -113,6 +121,10 @@ interface Row {
   absent_grace_minutes?: number;
   top_up_wait_minutes?: number;
   max_delay_minutes?: number;
+  arrive_prep_minutes?: number;
+  arrive_max_minutes?: number;
+  max_customer_delay_minutes?: number;
+  late_warn_minutes?: number;
 }
 
 /** Waves as stored, checked; anything odd falls back to the built-in waves (never breaks dispatch). */
@@ -185,6 +197,10 @@ export async function getRules(): Promise<PlatformRules> {
     absentGraceMinutes: data.absent_grace_minutes ?? 10,
     topUpWaitMinutes: data.top_up_wait_minutes ?? 30,
     maxDelayMinutes: data.max_delay_minutes ?? 30,
+    arrivePrepMinutes: data.arrive_prep_minutes ?? 15,
+    arriveMaxMinutes: data.arrive_max_minutes ?? 90,
+    maxCustomerDelayMinutes: data.max_customer_delay_minutes ?? 120,
+    lateWarnMinutes: data.late_warn_minutes ?? 10,
   };
 }
 
@@ -240,6 +256,10 @@ export async function updateRules(opsId: string, next: PlatformRules): Promise<v
       absent_grace_minutes: next.absentGraceMinutes,
       top_up_wait_minutes: next.topUpWaitMinutes,
       max_delay_minutes: next.maxDelayMinutes,
+      arrive_prep_minutes: next.arrivePrepMinutes,
+      arrive_max_minutes: next.arriveMaxMinutes,
+      max_customer_delay_minutes: next.maxCustomerDelayMinutes,
+      late_warn_minutes: next.lateWarnMinutes,
       updated_at: new Date().toISOString(),
       updated_by: opsId,
     })

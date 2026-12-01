@@ -98,7 +98,11 @@ export function describeEvent(code: string, data: Record<string, unknown>, t: T,
     case "price_changed":
       return t("event.price_changed", { amount: money("to") });
     case "price_proposed":
-      return t("event.price_proposed", { amount: money("price") });
+      return data.minutes !== undefined
+        ? t("event.time_proposed", { minutes: Number(data.minutes), amount: money("price") })
+        : t("event.price_proposed", { amount: money("price") });
+    case "customer_delay":
+      return t("event.customer_delay", { minutes: Number(data.minutes ?? 0) });
     case "price_agreed":
       return t("event.price_agreed", { from: money("from"), to: money("to") });
     case "price_agreed_pay":
@@ -148,7 +152,9 @@ export function describeEvent(code: string, data: Record<string, unknown>, t: T,
     case "cancelled": {
       const base = t(data.by === "helper" ? "event.cancelled_helper" : "event.cancelled");
       const why = String(data.reason ?? "");
-      return (CANCEL_REASONS as readonly string[]).includes(why) ? `${base} · ${t(`cancelReason.${why as (typeof CANCEL_REASONS)[number]}`)}` : base;
+      return (CANCEL_REASONS as readonly string[]).includes(why)
+        ? `${base} · ${t(`cancelReason.${why as (typeof CANCEL_REASONS)[number]}`)}`
+        : base;
     }
     case "disputed":
       return t("event.disputed", { reason: disputeReasonLabel(String(data.reason ?? ""), t) });

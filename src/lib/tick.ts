@@ -9,7 +9,7 @@ import { purgeLooseTaskPhotos } from "@/lib/task-photos";
 import { purgeLooseReviewPhotos } from "@/lib/work-photos";
 import { runAutoPayouts } from "@/lib/withdrawals";
 import { sweepRefunds } from "@/lib/payments/service";
-import { markLateHelpers, nudgeStaleLocations, purgeIdlePresence, purgeJobRoutes } from "@/lib/standards-tick";
+import { markLateHelpers, nudgeStaleLocations, purgeIdlePresence, purgeJobRoutes, warnSoonLate } from "@/lib/standards-tick";
 
 export interface TickResult {
   settled: number;
@@ -49,6 +49,8 @@ export async function runTick(now = Date.now()): Promise<TickResult> {
   const settled = await step("task settlement", () => settleDueDeals(now), 0);
   // helper standards: late helpers are marked (and both sides told); stopped locations get a reminder
   const lateMarked = await step("late helper marking", () => markLateHelpers(now), 0);
+  // warn first (2026-12-01): a push a few minutes before arrive-by, with "Need more time"
+  await step("arrive-by warnings", () => warnSoonLate(now), 0);
   await step("location reminders", () => nudgeStaleLocations(now), undefined);
   let dispatched = 0;
   let failedDispatch = 0;

@@ -67,6 +67,9 @@ export interface DealRow {
   en_route_at?: string | null;
   arrive_extend_minutes?: number | null;
   absent_at?: string | null;
+  arrive_minutes?: number | null;
+  arrive_from?: string | null;
+  customer_delay_minutes?: number | null;
   pay_mode?: string | null;
   price: number | null;
   buyer_fee: number | null;
@@ -98,6 +101,9 @@ const topUpToRow = (t: TopUp | null): TopUpRow | null =>
 export interface PriceChangeRow {
   fee: number;
   from: number;
+  /** A change of the job's length (2026-12-01): new and old duration in minutes. */
+  minutes?: number | null;
+  from_minutes?: number | null;
   by: "customer" | "helper";
   status: "proposed" | "awaiting_payment" | "paid";
   provider_ref: string | null;
@@ -105,9 +111,29 @@ export interface PriceChangeRow {
 }
 
 const priceChangeFromRow = (r: PriceChangeRow | null | undefined): PriceChange | null =>
-  r ? { fee: Number(r.fee), from: Number(r.from), by: r.by, status: r.status, providerRef: r.provider_ref ?? null, at: req(toMs(r.at), "price_change.at") } : null;
+  r
+    ? {
+        fee: Number(r.fee),
+        from: Number(r.from),
+        ...(typeof r.minutes === "number" ? { minutes: r.minutes, fromMinutes: r.from_minutes ?? null } : {}),
+        by: r.by,
+        status: r.status,
+        providerRef: r.provider_ref ?? null,
+        at: req(toMs(r.at), "price_change.at"),
+      }
+    : null;
 const priceChangeToRow = (p: PriceChange | null): PriceChangeRow | null =>
-  p ? { fee: p.fee, from: p.from, by: p.by, status: p.status, provider_ref: p.providerRef, at: toIso(p.at) as string } : null;
+  p
+    ? {
+        fee: p.fee,
+        from: p.from,
+        ...(typeof p.minutes === "number" ? { minutes: p.minutes, from_minutes: p.fromMinutes ?? null } : {}),
+        by: p.by,
+        status: p.status,
+        provider_ref: p.providerRef,
+        at: toIso(p.at) as string,
+      }
+    : null;
 
 export interface OfferRow {
   helper_id: string;
@@ -184,7 +210,9 @@ export function dealFromRow(row: DealRow, offers: OfferRow[] = [], dispute: Disp
     // older rows (before the column) → rebuilt from the refs the row still has
     providerRefs:
       row.provider_refs ??
-      [row.payment_ref, row.top_up?.provider_ref ?? null, row.price_change?.provider_ref ?? null].filter((x): x is string => typeof x === "string"),
+      [row.payment_ref, row.top_up?.provider_ref ?? null, row.price_change?.provider_ref ?? null].filter(
+        (x): x is string => typeof x === "string",
+      ),
     checkHours: row.check_hours,
     checkUntil: toMs(row.check_until),
     dispute: dispute ? disputeFromRow(dispute) : null,
@@ -234,13 +262,20 @@ export function dealFromRow(row: DealRow, offers: OfferRow[] = [], dispute: Disp
       payeeOrgId: row.payee_org_id ?? null,
       invite:
         row.invited_helper_id && row.invite_until
-          ? { helperId: row.invited_helper_id, until: req(toMs(row.invite_until), "invite_until"), openAfter: row.invite_open_after !== false }
+          ? {
+              helperId: row.invited_helper_id,
+              until: req(toMs(row.invite_until), "invite_until"),
+              openAfter: row.invite_open_after !== false,
+            }
           : null,
       handoverProofAt: toMs(row.handover_proof_at),
       assignedAt: toMs(row.assigned_at ?? null),
       enRouteAt: toMs(row.en_route_at ?? null),
       arriveExtendMinutes: Number(row.arrive_extend_minutes ?? 0),
       absentAt: toMs(row.absent_at ?? null),
+      arriveMinutes: row.arrive_minutes ?? null,
+      arriveFrom: toMs(row.arrive_from ?? null),
+      customerDelayMinutes: Number(row.customer_delay_minutes ?? 0),
       payMode: row.pay_mode === "direct" ? "direct" : "held",
     };
     return d;
@@ -352,6 +387,9 @@ export function dealToRow(d: Deal): DealRow {
       en_route_at: toIso(d.enRouteAt ?? null),
       arrive_extend_minutes: d.arriveExtendMinutes ?? 0,
       absent_at: toIso(d.absentAt ?? null),
+      arrive_minutes: d.arriveMinutes ?? null,
+      arrive_from: toIso(d.arriveFrom ?? null),
+      customer_delay_minutes: d.customerDelayMinutes ?? 0,
       pay_mode: d.payMode,
     };
   }
@@ -393,8 +431,7 @@ function disputeToRow(d: Dispute): DisputeRow {
 
 /* ---------- RPC payloads ---------- */
 
-const eventRows = (t: Transition) =>
-  t.events.map((e) => ({ code: e.code, data: e.data, created_at: toIso(e.at) }));
+const eventRows = (t: Transition) => t.events.map((e) => ({ code: e.code, data: e.data, created_at: toIso(e.at) }));
 
 /** Arguments for `insert_deal()`; `t` must come from createErrand/createGoods. */
 export function insertDealArgs(t: Transition) {
@@ -419,13 +456,22 @@ export function applyTransitionArgs(before: Deal, t: Transition, now: number) {
   // A re-priced offer (bargaining) is written as delete + insert of the same row.
   const changed = (o: Offer) => {
     const b = beforeOffers.get(o.helperId);
-    return b !== undefined && (b.orgId !== o.orgId || b.price !== o.price || b.proposedBy !== o.proposedBy || b.at !== o.at || b.note !== o.note);
+    return (
+      b !== undefined && (b.orgId !== o.orgId || b.price !== o.price || b.proposedBy !== o.proposedBy || b.at !== o.at || b.note !== o.note)
+    );
   };
   const newOffers =
     after.type === "errand"
       ? after.offers
           .filter((o) => !beforeOffers.has(o.helperId) || changed(o))
-          .map((o) => ({ helper_id: o.helperId, org_id: o.orgId, note: o.note, price: o.price, proposed_by: o.proposedBy, created_at: toIso(o.at) }))
+          .map((o) => ({
+            helper_id: o.helperId,
+            org_id: o.orgId,
+            note: o.note,
+            price: o.price,
+            proposed_by: o.proposedBy,
+            created_at: toIso(o.at),
+          }))
       : [];
   // Offers dropped by the transition (helper withdrew / match lapsed unpaid), or re-priced.
   const removedOffers = [

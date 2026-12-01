@@ -1,4 +1,5 @@
 import "server-only";
+import { arriveKmFor } from "@/lib/arrive";
 import { DbError, isDealConflict, loadDeal, runCommand } from "@/lib/db/deals";
 
 /** check_violation: a database rule (task conditions, talk first, pair cap) refused the change. */
@@ -55,7 +56,8 @@ export async function runDispatch(dealId: string, now = Date.now()): Promise<Dis
     // never a failed background run — it is the rule working.
     for (const best of eligible) {
       try {
-        deal = (await runCommand(db, dealId, { type: "choose", helperId: best.helperId }, { kind: "system" })).deal as ErrandDeal;
+        const arriveKm = await arriveKmFor(best.helperId, deal as ErrandDeal);
+        deal = (await runCommand(db, dealId, { type: "choose", helperId: best.helperId, arriveKm }, { kind: "system" })).deal as ErrandDeal;
         await notifyChosen(deal, true);
         break;
       } catch (error) {

@@ -244,3 +244,23 @@ export function priceRange(recommended: number, atMs: number, cfg: EngineConfig 
 export function counterMaxFor(postedFee: number, cfg: EngineConfig = DEFAULT_CONFIG): number {
   return Math.max(postedFee, floorStep(bps(postedFee, 10_000 + cfg.counterUpBps), cfg));
 }
+
+/**
+ * The price for changing a job's length (2026-12-01, owner: "able to change the approximate
+ * duration… no wrongful penalty on both sides"): each 30 minutes more adds the Ops rate for 30
+ * minutes (hourly kinds: their hourly floor), two people count twice; less time takes it off again,
+ * never below the task's minimum. Pure; the other side still has to agree.
+ */
+export function timeChangeFee(
+  deal: { category: CategoryId; fee: number; details: Pick<ErrandDetails, "minutes" | "people" | "minFee"> },
+  toMinutes: number,
+  cfg: EngineConfig = DEFAULT_CONFIG,
+): number {
+  const diff = toMinutes - deal.details.minutes;
+  if (diff === 0) return deal.fee;
+  const hourly = cfg.kindMinHourly[deal.category];
+  const per =
+    (hourly ? ceilStep((hourly * Math.abs(diff)) / 60, cfg) : Math.ceil(Math.abs(diff) / 30) * cfg.perHalfHour) *
+    (deal.details.people === 2 ? 2 : 1);
+  return diff > 0 ? deal.fee + per : Math.max(deal.details.minFee ?? 0, deal.fee - per);
+}

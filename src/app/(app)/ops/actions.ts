@@ -378,6 +378,10 @@ const RULE_RANGES: Record<Exclude<keyof PlatformRules, "dispatchWaves" | "payMod
   absentGraceMinutes: [3, 60],
   topUpWaitMinutes: [5, 240],
   maxDelayMinutes: [0, 120],
+  arrivePrepMinutes: [0, 120],
+  arriveMaxMinutes: [10, 240],
+  maxCustomerDelayMinutes: [0, 240],
+  lateWarnMinutes: [0, 60],
 };
 
 export async function saveRules(_prev: ActionResult, form: FormData): Promise<ActionResult> {

@@ -39,6 +39,10 @@ export interface DealViewProps {
   ranked?: { helperId: string; distanceKm: number | null; rating: number; ratingCount: number; completed: number; reliability: number }[];
   /** How the customer sorts the applicants (the recommendation stays marked either way). */
   applicantSort?: ApplicantSort;
+  /** Lengths the job can change to, priced at the Ops rate (2026-12-01). */
+  timeOptions?: { minutes: number; fee: number }[];
+  /** "Come later" choices still within the Ops limit (customer, before the job starts). */
+  delayOptions?: number[];
   /** Live helper position during the job (customer only). */
   helperLocation?: JobLocation | null;
   /** Photo / video proof with signed URLs. */

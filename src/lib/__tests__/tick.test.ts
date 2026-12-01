@@ -4,6 +4,7 @@ const jobs = vi.hoisted(() => ({
   repingSos: vi.fn(),
   settleDueDeals: vi.fn(),
   markLateHelpers: vi.fn(),
+  warnSoonLate: vi.fn(),
   nudgeStaleLocations: vi.fn(),
   openDealIds: vi.fn(),
   runDispatch: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/withdrawals", () => ({ runAutoPayouts: jobs.runAutoPayouts }));
 vi.mock("@/lib/payments/service", () => ({ sweepRefunds: jobs.sweepRefunds }));
 vi.mock("@/lib/standards-tick", () => ({
   markLateHelpers: jobs.markLateHelpers,
+  warnSoonLate: jobs.warnSoonLate,
   nudgeStaleLocations: jobs.nudgeStaleLocations,
   purgeJobRoutes: jobs.purgeJobRoutes,
   purgeIdlePresence: jobs.purgeIdlePresence,

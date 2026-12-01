@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, MINUTE_MS, EngineError, amountDue, apply, arriveBy, createErrand, dueCommand, helperLate, type ErrandDeal } from "../index";
+import {
+  DEFAULT_CONFIG,
+  MINUTE_MS,
+  EngineError,
+  amountDue,
+  apply,
+  arriveBy,
+  createErrand,
+  dueCommand,
+  helperLate,
+  type ErrandDeal,
+} from "../index";
 
 /** 2026-11-24: "On my way", "Need more time?" (traffic) and customer no-show protection. */
 const T0 = Date.UTC(2026, 10, 24, 3);
@@ -8,13 +19,35 @@ const helper = { kind: "user" as const, id: "h1", role: "helper" as const, helpe
 const system = { kind: "system" as const };
 const cfg = { ...DEFAULT_CONFIG, serviceFeeBps: 0, arriveMinutes: 30, lateGraceMinutes: 10, maxDelayMinutes: 30, absentGraceMinutes: 10 };
 const at = (min: number) => T0 + min * MINUTE_MS;
-const code = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as EngineError).code; } return "ok"; };
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    return (e as EngineError).code;
+  }
+  return "ok";
+};
 
 /** Shopping job: 10,000₮ fee + 20,000₮ budget, helper chosen at 1 min, paid at 2. */
 function paid(): ErrandDeal {
-  let d = createErrand({ id: "N1", title: "t", description: "d", category: "shop", mode: "now", address: "a", itemBudget: 20_000, fee: 10_000, customerId: "c1" }, { now: T0, actor: customer }, cfg).deal;
+  let d = createErrand(
+    {
+      id: "N1",
+      title: "t",
+      description: "d",
+      category: "shop",
+      mode: "now",
+      address: "a",
+      itemBudget: 20_000,
+      fee: 10_000,
+      customerId: "c1",
+    },
+    { now: T0, actor: customer },
+    cfg,
+  ).deal;
   d = apply(d, { type: "accept" }, { now: at(1), actor: helper }).deal as ErrandDeal;
-  return apply(d, { type: "confirm_payment", providerRef: "p", amount: amountDue(d) }, { now: at(2), actor: { kind: "provider" } }).deal as ErrandDeal;
+  return apply(d, { type: "confirm_payment", providerRef: "p", amount: amountDue(d) }, { now: at(2), actor: { kind: "provider" } })
+    .deal as ErrandDeal;
 }
 
 describe("on the way, and traffic", () => {
@@ -28,10 +61,10 @@ describe("on the way, and traffic", () => {
 
   it("'Need more time?' moves arrive-by (no late mark), up to the Ops cap, and lets the customer cancel free", () => {
     let d = paid();
-    expect(arriveBy(d)).toBe(at(31));
+    expect(arriveBy(d)).toBe(at(32)); // from the payment at 2 min (2026-12-01)
     d = apply(d, { type: "need_time", minutes: 15 }, { now: at(25), actor: helper }).deal as ErrandDeal;
-    expect(arriveBy(d)).toBe(at(46));
-    expect(helperLate(d, at(50))).toBe(false); // would have been late at 41 without the extra time
+    expect(arriveBy(d)).toBe(at(47));
+    expect(helperLate(d, at(50))).toBe(false); // would have been late at 42 without the extra time
     expect(code(() => apply(d, { type: "need_time", minutes: 30 }, { now: at(30), actor: helper }))).toBe("INVALID_INPUT"); // over 30 in total
     const cancelled = apply(d, { type: "cancel" }, { now: at(30), actor: customer });
     expect(cancelled.ledger.some((l) => l.kind === "cancel_fee")).toBe(false);
@@ -71,6 +104,8 @@ describe("the customer isn't there", () => {
     expect(sum("item_reimburse")).toBe(18_500);
     expect(sum("cancel_fee")).toBe(cfg.cancelFee);
     expect(t.deal.heldAmount).toBe(0); // everything left went back to the customer
-    expect(sum("item_reimburse") + sum("cancel_fee") + t.ledger.filter((l) => l.kind.includes("refund")).reduce((a, l) => a + l.amount, 0)).toBe(d.heldAmount);
+    expect(
+      sum("item_reimburse") + sum("cancel_fee") + t.ledger.filter((l) => l.kind.includes("refund")).reduce((a, l) => a + l.amount, 0),
+    ).toBe(d.heldAmount);
   });
 });

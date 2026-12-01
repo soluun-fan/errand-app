@@ -8,7 +8,9 @@ import { mockPaymentsEnabled } from "@/lib/payments/provider";
 import { organizationNames } from "@/lib/orgs";
 import { rankApplicants } from "@/lib/dispatch/rank";
 import { accessFor, hadCareCall, questionThreads, unreadCount } from "@/lib/chat";
-import { categoryTrust, liveOffers } from "@/lib/engine";
+import { categoryTrust, liveOffers, ruleOf } from "@/lib/engine";
+import { pricingConfig } from "@/lib/pricing";
+import { timeOptions } from "@/lib/live-task-rules";
 import { proofsFor } from "@/lib/proofs";
 import { firstAidHelpers, workedTogether } from "@/lib/care";
 import { getRules } from "@/lib/rules";
@@ -66,9 +68,10 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
   const isCustomer = deal.customerId === viewer.profile.id;
   const ranked = isCustomer && deal.status === "open" ? await rankApplicants(deal) : [];
   const chatAccess = await accessFor(deal, viewer);
-  const chat = chatAccess.canRead && chatAccess.threadHelperId
-    ? { unread: await unreadCount(deal.id, chatAccess.threadHelperId, viewer.profile.id) }
-    : null;
+  const chat =
+    chatAccess.canRead && chatAccess.threadHelperId
+      ? { unread: await unreadCount(deal.id, chatAccess.threadHelperId, viewer.profile.id) }
+      : null;
   // while choosing: unread messages per applicant, and (care work) who the customer has really talked to
   const applicantIds = isCustomer && deal.status === "open" ? liveOffers(deal, Date.now()).map((o) => o.helperId) : [];
   const isCare = categoryTrust(deal.category) === "care";
@@ -77,13 +80,18 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
   const [applicantUnread, careCalls, careKnown, firstAid] = await Promise.all([
     Promise.all(applicantIds.map(async (h) => [h, await unreadCount(deal.id, h, viewer.profile.id)] as const)).then((e) => new Map(e)),
     needsCall
-      ? Promise.all(applicantIds.map(async (h) => ((await hadCareCall(deal.id, h)) ? h : null))).then((h) => new Set(h.filter((x): x is string => x !== null)))
+      ? Promise.all(applicantIds.map(async (h) => ((await hadCareCall(deal.id, h)) ? h : null))).then(
+          (h) => new Set(h.filter((x): x is string => x !== null)),
+        )
       : Promise.resolve(new Set<string>()),
     isCare ? workedTogether(deal.customerId, applicantIds) : Promise.resolve(new Set<string>()),
     isCare ? firstAidHelpers(applicantIds) : Promise.resolve(new Set<string>()),
   ]);
-  const helperLocation = isCustomer && deal.helperId && deal.status === "in_progress"
-    ? await customerJobLocation(deal.id, viewer.profile.id) : null;
+  // fair time (2026-12-01): lengths the running job can change to, at today's Ops rate
+  const timeOpts =
+    isCustomer && (deal.status === "matched" || deal.status === "in_progress") ? timeOptions(deal, await pricingConfig()) : [];
+  const helperLocation =
+    isCustomer && deal.helperId && deal.status === "in_progress" ? await customerJobLocation(deal.id, viewer.profile.id) : null;
   // SOS + report a problem: for the two people on the task once a helper is chosen
   const safety =
     deal.helperId && isParty(deal, viewer.profile.id) ? (
@@ -95,67 +103,103 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
     ) : null;
   const live = ["open", "awaiting_payment", "matched", "in_progress"].includes(deal.status);
   const canVerifyRecipient = isCustomer && deal.category === "deliver" && live;
-  const recipientVerification = canVerifyRecipient
-    ? await recipientVerificationForOwner(deal.id, viewer.profile.id)
-    : null;
+  const recipientVerification = canVerifyRecipient ? await recipientVerificationForOwner(deal.id, viewer.profile.id) : null;
 
   // just back from wire's checkout but not booked yet: say we're checking, don't offer to pay again
   const backFromPay = sp.paid === "1" && isCustomer && deal.status === "awaiting_payment" && activeProvider() === "wire";
 
   return (
     <>
-    {live && <AutoRefresh seconds={backFromPay ? 5 : deal.status === "open" || deal.status === "in_progress" ? 10 : 20} poke={isCustomer ? pokeTask.bind(null, deal.id) : undefined} />}
-    {backFromPay && <p role="status" className="rounded-card bg-held-bg p-4 text-body font-semibold text-held">{t("pay.checking")}</p>}
-    {questions.size > 0 && <section className="rounded-card bg-bg p-4 shadow-card">
-      <h2 className="font-semibold">{t("chat.jobQuestions")}</h2>
-      {[...questions].map(([helper, unread]) => (
-        <Link key={helper} href={`/chat/${deal.id}?with=${helper}`} className="flex min-h-12 items-center justify-between gap-3 border-b border-line text-small last:border-0">
-          <span>{people.get(helper)?.name || t("deal.newHelper")}</span>
-          <span className="font-semibold text-brand-ink">{unread ? t("chat.unread", { n: unread }) : t("chat.open")}</span>
-        </Link>
-      ))}
-    </section>}
-    <DealView
-      deal={deal}
-      events={events}
-      people={people}
-      viewerId={viewer.profile.id}
-      serverNow={Date.now()}
-      nudgeAfterMinutes={isCustomer && deal.status === "open" ? (await getRules()).nudgeAfterMinutes : undefined}
-      t={t}
-      locale={locale}
-      rated={rated}
-      // a helper just accepted: open the pay sheet straight away
-      autoOpenPay={isCustomer && deal.status === "awaiting_payment" && !backFromPay}
-      mockPay={mockPaymentsEnabled()}
-      action={taskAction}
-      dispatch={dispatch}
-      ranked={ranked}
-      applicantSort={applicantSort}
-      recipientCheck={canVerifyRecipient && recipientVerification !== undefined ? <RecipientVerificationCard dealId={deal.id} verification={recipientVerification} /> : undefined}
-      organizations={await organizationNames([deal.payeeOrgId, ...deal.offers.map((o) => o.orgId)])}
-      helperLocation={helperLocation}
-      chat={chat}
-      applicantUnread={applicantUnread}
-      careCalls={careCalls}
-      careKnown={careKnown}
-      careCallSeconds={needsCall ? (await getRules()).careCallMinSeconds : undefined}
-      needsCall={needsCall}
-      applicantBadges={isCustomer && deal.status === "open" ? await badgesForMany(await kycLevels(applicantIds)) : undefined}
-      handoverCode={isCustomer && deal.details.require?.handoverCode && (deal.status === "matched" || deal.status === "in_progress") ? await handoverCodeFor(deal.id) : null}
-      firstAid={firstAid}
-      safety={safety}
-      wirePay={activeProvider() === "wire"}
-      directPay={isCustomer && directPayOpen(deal) ? { state: await directPayState(deal), account: await payeeAccount(deal) } : null}
-      photos={await taskPhotosFor(deal.id)}
-      photosEditable={isCustomer && deal.status === "open" && categoryTrust(deal.category) !== "care"}
-      workPhotos={
-        isCustomer && deal.status === "released" && !isCare ? (
-          <PortfolioConsentCard dealId={deal.id} photos={await taskWorkPhotos(deal.id)} helperName={(deal.helperId && people.get(deal.helperId)?.name) || t("deal.helperIs")} t={t} />
-        ) : null
-      }
-      proofs={["in_progress", "check", "disputed", "released", "refunded"].includes(deal.status) ? await proofsFor(deal.id, { includeRemoved: viewer.profile.role === "admin" }) : []}
-    />
+      {live && (
+        <AutoRefresh
+          seconds={backFromPay ? 5 : deal.status === "open" || deal.status === "in_progress" ? 10 : 20}
+          poke={isCustomer ? pokeTask.bind(null, deal.id) : undefined}
+        />
+      )}
+      {backFromPay && (
+        <p role="status" className="rounded-card bg-held-bg p-4 text-body font-semibold text-held">
+          {t("pay.checking")}
+        </p>
+      )}
+      {questions.size > 0 && (
+        <section className="rounded-card bg-bg p-4 shadow-card">
+          <h2 className="font-semibold">{t("chat.jobQuestions")}</h2>
+          {[...questions].map(([helper, unread]) => (
+            <Link
+              key={helper}
+              href={`/chat/${deal.id}?with=${helper}`}
+              className="flex min-h-12 items-center justify-between gap-3 border-b border-line text-small last:border-0"
+            >
+              <span>{people.get(helper)?.name || t("deal.newHelper")}</span>
+              <span className="font-semibold text-brand-ink">{unread ? t("chat.unread", { n: unread }) : t("chat.open")}</span>
+            </Link>
+          ))}
+        </section>
+      )}
+      <DealView
+        deal={deal}
+        events={events}
+        people={people}
+        viewerId={viewer.profile.id}
+        serverNow={Date.now()}
+        nudgeAfterMinutes={isCustomer && deal.status === "open" ? (await getRules()).nudgeAfterMinutes : undefined}
+        t={t}
+        locale={locale}
+        rated={rated}
+        // a helper just accepted: open the pay sheet straight away
+        autoOpenPay={isCustomer && deal.status === "awaiting_payment" && !backFromPay}
+        mockPay={mockPaymentsEnabled()}
+        action={taskAction}
+        dispatch={dispatch}
+        ranked={ranked}
+        applicantSort={applicantSort}
+        recipientCheck={
+          canVerifyRecipient && recipientVerification !== undefined ? (
+            <RecipientVerificationCard dealId={deal.id} verification={recipientVerification} />
+          ) : undefined
+        }
+        organizations={await organizationNames([deal.payeeOrgId, ...deal.offers.map((o) => o.orgId)])}
+        helperLocation={helperLocation}
+        timeOptions={timeOpts}
+        delayOptions={
+          isCustomer && deal.status === "matched"
+            ? [15, 30, 60].filter((n) => (deal.customerDelayMinutes ?? 0) + n <= ruleOf(deal, "maxCustomerDelayMinutes"))
+            : []
+        }
+        chat={chat}
+        applicantUnread={applicantUnread}
+        careCalls={careCalls}
+        careKnown={careKnown}
+        careCallSeconds={needsCall ? (await getRules()).careCallMinSeconds : undefined}
+        needsCall={needsCall}
+        applicantBadges={isCustomer && deal.status === "open" ? await badgesForMany(await kycLevels(applicantIds)) : undefined}
+        handoverCode={
+          isCustomer && deal.details.require?.handoverCode && (deal.status === "matched" || deal.status === "in_progress")
+            ? await handoverCodeFor(deal.id)
+            : null
+        }
+        firstAid={firstAid}
+        safety={safety}
+        wirePay={activeProvider() === "wire"}
+        directPay={isCustomer && directPayOpen(deal) ? { state: await directPayState(deal), account: await payeeAccount(deal) } : null}
+        photos={await taskPhotosFor(deal.id)}
+        photosEditable={isCustomer && deal.status === "open" && categoryTrust(deal.category) !== "care"}
+        workPhotos={
+          isCustomer && deal.status === "released" && !isCare ? (
+            <PortfolioConsentCard
+              dealId={deal.id}
+              photos={await taskWorkPhotos(deal.id)}
+              helperName={(deal.helperId && people.get(deal.helperId)?.name) || t("deal.helperIs")}
+              t={t}
+            />
+          ) : null
+        }
+        proofs={
+          ["in_progress", "check", "disputed", "released", "refunded"].includes(deal.status)
+            ? await proofsFor(deal.id, { includeRemoved: viewer.profile.role === "admin" })
+            : []
+        }
+      />
     </>
   );
 }

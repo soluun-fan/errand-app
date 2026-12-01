@@ -1,5 +1,6 @@
 "use server";
 
+import { arriveKmFor } from "@/lib/arrive";
 import { refresh } from "next/cache";
 import { isOnboarded } from "@/lib/legal-rules";
 import { redirect } from "next/navigation";
@@ -15,13 +16,21 @@ import { getDealForViewer } from "@/lib/deals/queries";
 import { notifyChosen, resendAfterRaise, restartDispatch, runDispatch } from "@/lib/dispatch/run";
 import { alertOpsIfReview } from "@/lib/standards-tick";
 import { notify } from "@/lib/push";
-import { EngineError, amountDue, categoryTrust, type Command, type ErrandDeal } from "@/lib/engine";
+import { EngineError, amountDue, arriveBy, categoryTrust, timeChangeFee, type Command, type ErrandDeal } from "@/lib/engine";
 import { workedTogether } from "@/lib/care";
 import { getRules } from "@/lib/rules";
 import { hadCareCall } from "@/lib/chat";
 import { CANCEL_REASONS, DISPUTE_REASONS, RATING_TAGS } from "@/lib/labels";
 import { mockPaymentsEnabled, paymentProvider } from "@/lib/payments/provider";
-import { HELPER_BUSY, activeProvider, afterPaymentBooked, paymentFor, runRefunds, startWirePayment, stepBackBusyHelper } from "@/lib/payments/service";
+import {
+  HELPER_BUSY,
+  activeProvider,
+  afterPaymentBooked,
+  paymentFor,
+  runRefunds,
+  startWirePayment,
+  stepBackBusyHelper,
+} from "@/lib/payments/service";
 import { markDirectPay, owedToHelper } from "@/lib/direct-pay";
 import { maskContacts } from "@/lib/chat-rules";
 import { headers } from "next/headers";
@@ -30,7 +39,8 @@ import { notifyJobPaid } from "@/lib/deals/queries";
 import { parsePrice } from "@/lib/price-input";
 import { adminIds, getControls, isPausedError, payinBlock, type PayinBlock } from "@/lib/safety";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fmtMoney } from "@/lib/format";
+import { fmtClock, fmtMoney } from "@/lib/format";
+import { pricingConfig } from "@/lib/pricing";
 
 const DISPUTE_NOTE_MIN = 20;
 
@@ -55,7 +65,13 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         if (!deal || deal.type !== "errand" || deal.customerId !== viewer.profile.id) return { error: t("common.notFound") };
         if (!(await markDirectPay(deal, "customer_paid"))) return { error: t("error.changed") };
         if (deal.helperId) {
-          await notify([deal.helperId], { title: "push.directPaidTitle", body: "push.directPaidBody", params: { title: deal.title, amount: fmtMoney(owedToHelper(deal)) }, url: `/jobs/${deal.id}`, tag: `job-${deal.id}` });
+          await notify([deal.helperId], {
+            title: "push.directPaidTitle",
+            body: "push.directPaidBody",
+            params: { title: deal.title, amount: fmtMoney(owedToHelper(deal)) },
+            url: `/jobs/${deal.id}`,
+            tag: `job-${deal.id}`,
+          });
         }
         break;
       }
@@ -99,7 +115,12 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         const invoice = await paymentProvider().createInvoice(deal.id, amountDue(deal));
         let paid;
         try {
-          paid = await runCommand(db, deal.id, { type: "confirm_payment", providerRef: invoice.invoiceId, amount: invoice.amount }, { kind: "provider" });
+          paid = await runCommand(
+            db,
+            deal.id,
+            { type: "confirm_payment", providerRef: invoice.invoiceId, amount: invoice.amount },
+            { kind: "provider" },
+          );
         } catch (e) {
           // The helper was booked on another task a moment earlier (database guard): nothing was taken.
           if (!(e instanceof DbError && e.code === HELPER_BUSY) || !deal.helperId) throw e;
@@ -120,7 +141,12 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         const blocked = await payinBlock(deal.id, viewer.profile.id, deal.topUp.amount);
         if (blocked) return { error: await payinMessage(blocked, t) };
         const invoice = await paymentProvider().createInvoice(deal.id, deal.topUp.amount, `topup-${deal.topUp.at}`);
-        await runCommand(db, deal.id, { type: "confirm_topup", providerRef: invoice.invoiceId, amount: invoice.amount }, { kind: "provider" });
+        await runCommand(
+          db,
+          deal.id,
+          { type: "confirm_topup", providerRef: invoice.invoiceId, amount: invoice.amount },
+          { kind: "provider" },
+        );
         return { done: true };
       }
 
@@ -135,7 +161,12 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         const blocked = await payinBlock(deal.id, viewer.profile.id, diff);
         if (blocked) return { error: await payinMessage(blocked, t) };
         const invoice = await paymentProvider().createInvoice(deal.id, diff, `price-${pc.at}`);
-        const r = await runCommand(db, deal.id, { type: "confirm_price", providerRef: invoice.invoiceId, amount: invoice.amount }, { kind: "provider" });
+        const r = await runCommand(
+          db,
+          deal.id,
+          { type: "confirm_price", providerRef: invoice.invoiceId, amount: invoice.amount },
+          { kind: "provider" },
+        );
         if (r.deal.type === "errand" && r.deal.helperId) {
           await notify([r.deal.helperId], {
             title: "push.pricePaidTitle",
@@ -151,7 +182,10 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
       case "rate": {
         const stars = Number(form.get("stars"));
         if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { error: t("error.generic") };
-        const tags = form.getAll("tags").map(String).filter((x) => (RATING_TAGS as readonly string[]).includes(x));
+        const tags = form
+          .getAll("tags")
+          .map(String)
+          .filter((x) => (RATING_TAGS as readonly string[]).includes(x));
         const { error } = await db.rpc("rate_deal", {
           p_deal_id: dealId,
           p_from: viewer.profile.id,
@@ -162,7 +196,8 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         if (error) return { error: error.code === "23505" ? t("error.changed") : t("error.generic") };
         // photos added while rating go public with the review (a failure never loses the rating)
         const reviewPhotos = parseOr(PhotoIdsJson, String(form.get("reviewPhotos") ?? "")) ?? [];
-        if (reviewPhotos.length) await attachReviewPhotos(dealId, viewer.profile.id, reviewPhotos, stars).catch((e) => console.error("review photos failed", e));
+        if (reviewPhotos.length)
+          await attachReviewPhotos(dealId, viewer.profile.id, reviewPhotos, stars).catch((e) => console.error("review photos failed", e));
         // care pilot: Ops looks at every care job a family rates below 4 stars
         if (stars < 4) {
           const rated = await loadDeal(db, dealId);
@@ -184,11 +219,25 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
         if (intent === "cancel") {
           const reason = String(form.get("reason") ?? "");
           cmd = (CANCEL_REASONS as readonly string[]).includes(reason) ? { type: "cancel", reason } : { type: "cancel" };
-        }
-        else if (intent === "replace_helper") cmd = { type: "replace_helper" };
+        } else if (intent === "replace_helper") cmd = { type: "replace_helper" };
         else if (intent === "customer_present") cmd = { type: "customer_present" };
-        else if (intent === "choose") cmd = { type: "choose", helperId: String(form.get("helperId") ?? "") };
-        else if (intent === "answer_price") cmd = { type: "answer_price", accept: form.get("accept") === "1" };
+        else if (intent === "choose") {
+          // their arrive-by includes the trip from where they are now (fair time, 2026-12-01)
+          const helperId = String(form.get("helperId") ?? "");
+          const target = await loadDeal(db, dealId);
+          const arriveKm = target?.type === "errand" ? await arriveKmFor(helperId, target) : undefined;
+          cmd = { type: "choose", helperId, arriveKm };
+        } else if (intent === "propose_time") {
+          // a new length for the job; the price follows the Ops rate, worked out here (2026-12-01)
+          const minutes = Number(form.get("minutes"));
+          const target = await loadDeal(db, dealId);
+          if (target?.type !== "errand" || !Number.isInteger(minutes)) return { error: t("error.changed") };
+          cmd = { type: "propose_price", price: timeChangeFee(target, minutes, await pricingConfig()), minutes };
+        } else if (intent === "customer_delay") {
+          const minutes = Number(form.get("minutes"));
+          if (![15, 30, 60].includes(minutes)) return { error: t("error.generic") };
+          cmd = { type: "customer_delay", minutes };
+        } else if (intent === "answer_price") cmd = { type: "answer_price", accept: form.get("accept") === "1" };
         else if (intent === "withdraw_price") cmd = { type: "withdraw_price" };
         else if (intent === "open_to_all") cmd = { type: "open_to_all" };
         else if (intent === "counter" || intent === "set_price" || intent === "propose_price") {
@@ -201,8 +250,7 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
               : intent === "set_price"
                 ? { type: "set_price", price }
                 : { type: "propose_price", price };
-        }
-        else if (intent === "confirm") cmd = { type: "confirm" };
+        } else if (intent === "confirm") cmd = { type: "confirm" };
         else if (intent === "decline_topup") cmd = { type: "decline_topup" };
         else if (intent === "dispute") {
           const reason = String(form.get("reason") ?? "");
@@ -217,12 +265,20 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
           // "talk first" as a condition on any task: the same call rule (the database checks it too)
           if (before?.type === "errand" && categoryTrust(before.category) !== "care" && before.details.require?.call) {
             if (!(await hadCareCall(dealId, cmd.helperId))) {
-              return { error: callsEnabled() ? t("conditions.callFirst", { seconds: (await getRules()).careCallMinSeconds }) : t("call.requiredUnavailable") };
+              return {
+                error: callsEnabled()
+                  ? t("conditions.callFirst", { seconds: (await getRules()).careCallMinSeconds })
+                  : t("call.requiredUnavailable"),
+              };
             }
           }
           if (before?.type === "errand" && categoryTrust(before.category) === "care") {
             if (!(await hadCareCall(dealId, cmd.helperId))) {
-              return { error: callsEnabled() ? t("care.callFirst", { seconds: (await getRules()).careCallMinSeconds }) : t("call.requiredUnavailable") };
+              return {
+                error: callsEnabled()
+                  ? t("care.callFirst", { seconds: (await getRules()).careCallMinSeconds })
+                  : t("call.requiredUnavailable"),
+              };
             }
             // meet first: with a new sitter, a parent / family member stays at home for this session
             const known = await workedTogether(before.customerId, [cmd.helperId]);
@@ -256,10 +312,27 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
           }).catch((e) => console.error("dispute alert failed", e));
         }
         if (cmd.type === "customer_present" && r.deal.type === "errand" && r.deal.helperId) {
-          await notify([r.deal.helperId], { title: "push.presentTitle", body: "push.presentBody", params: { title: r.deal.title }, url: `/jobs/${dealId}`, tag: `job-${dealId}` }).catch(() => undefined);
+          await notify([r.deal.helperId], {
+            title: "push.presentTitle",
+            body: "push.presentBody",
+            params: { title: r.deal.title },
+            url: `/jobs/${dealId}`,
+            tag: `job-${dealId}`,
+          }).catch(() => undefined);
         }
         // "want to raise the price?": tell helpers again, now with the higher price
-        if (cmd.type === "set_price" && form.get("raise") === "1") await resendAfterRaise(dealId).catch((e) => console.error("resend after raise failed", e));
+        if (cmd.type === "set_price" && form.get("raise") === "1")
+          await resendAfterRaise(dealId).catch((e) => console.error("resend after raise failed", e));
+        if (cmd.type === "customer_delay" && r.deal.type === "errand" && r.deal.helperId) {
+          const by = arriveBy(r.deal);
+          await notify([r.deal.helperId], {
+            title: "push.customerDelayTitle",
+            body: "push.customerDelayBody",
+            params: { name: viewer.profile.name || "—", minutes: cmd.minutes, title: r.deal.title, time: by ? fmtClock(by) : "" },
+            url: `/jobs/${dealId}`,
+            tag: `job-${dealId}`,
+          }).catch(() => undefined);
+        }
         if ((cmd.type === "propose_price" || cmd.type === "answer_price") && r.deal.type === "errand" && r.deal.helperId) {
           await notifyPriceChange(r.deal, cmd, viewer.profile.name || "—", r.deal.helperId, `/jobs/${dealId}`);
         }

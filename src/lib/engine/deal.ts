@@ -358,6 +358,10 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
     settleHours: cfg.settleHours,
     absentGraceMinutes: cfg.absentGraceMinutes,
     maxDelayMinutes: cfg.maxDelayMinutes,
+    arrivePrepMinutes: cfg.arrivePrepMinutes,
+    arriveMaxMinutes: cfg.arriveMaxMinutes,
+    travelMinPerKm: cfg.travelMinPerKm,
+    maxCustomerDelayMinutes: cfg.maxCustomerDelayMinutes,
     keepFeeOnCancel: 1,
     topUpWaitMinutes: cfg.topUpWaitMinutes,
   };
@@ -402,6 +406,9 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
     enRouteAt: null,
     arriveExtendMinutes: 0,
     absentAt: null,
+    arriveMinutes: null,
+    arriveFrom: null,
+    customerDelayMinutes: 0,
     details,
     itemBudget,
     fee: input.fee,
@@ -477,6 +484,10 @@ export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
     settleHours: DEFAULT_CONFIG.settleHours,
     absentGraceMinutes: DEFAULT_CONFIG.absentGraceMinutes,
     maxDelayMinutes: DEFAULT_CONFIG.maxDelayMinutes,
+    arrivePrepMinutes: DEFAULT_CONFIG.arrivePrepMinutes,
+    arriveMaxMinutes: DEFAULT_CONFIG.arriveMaxMinutes,
+    travelMinPerKm: DEFAULT_CONFIG.travelMinPerKm,
+    maxCustomerDelayMinutes: DEFAULT_CONFIG.maxCustomerDelayMinutes,
     keepFeeOnCancel: 0, // only tasks posted with the rule keep the fee
     topUpWaitMinutes: DEFAULT_CONFIG.topUpWaitMinutes,
   };
@@ -488,9 +499,46 @@ export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
  * started — the booked time, or this long after being chosen for "now" tasks. Null before a match.
  */
 export function arriveBy(e: ErrandDeal): number | null {
+  const base = baseArriveBy(e);
+  if (base === null) return null;
+  // "Need more time?" (helper, traffic) and "Come later" (customer) move it; no late mark within them
+  return base + ((e.arriveExtendMinutes ?? 0) + (e.customerDelayMinutes ?? 0)) * MINUTE_MS;
+}
+
+/**
+ * Arrive-by before anyone asked for more time (2026-12-01): the booked time, or — counted from the
+ * customer's payment, since the helper doesn't set off before it — this helper's own arrive minutes
+ * (getting ready + travel for their distance). Older tasks: from being chosen, the flat rule.
+ */
+function baseArriveBy(e: ErrandDeal): number | null {
   if (e.assignedAt === null) return null;
-  // "Need more time?" moves it (traffic happens in Ulaanbaatar; no late mark within the extra minutes)
-  return Math.max(e.scheduledAt ?? 0, e.assignedAt + ruleOf(e, "arriveMinutes") * MINUTE_MS) + (e.arriveExtendMinutes ?? 0) * MINUTE_MS;
+  const from = e.arriveFrom ?? e.assignedAt;
+  return Math.max(e.scheduledAt ?? 0, from + (e.arriveMinutes ?? ruleOf(e, "arriveMinutes")) * MINUTE_MS);
+}
+
+/**
+ * Minutes a helper this far from the start gets to arrive: getting ready + travel at the task's
+ * minutes per km, rounded up to 5, never less than the task's arrive minutes, at most the Ops cap.
+ * Unknown distance: the arrive minutes. Pure (shown to helpers before they take a job).
+ */
+export function arriveAllowance(e: ErrandDeal, km?: number | null): number {
+  const floor = ruleOf(e, "arriveMinutes");
+  if (km === undefined || km === null || !Number.isFinite(km) || km < 0) return floor;
+  const need = ruleOf(e, "arrivePrepMinutes") + Math.ceil(km * ruleOf(e, "travelMinPerKm"));
+  // capped by Ops (arrive_max_minutes): a far-away (or faked) position can't make a customer wait for hours
+  return Math.min(Math.max(floor, ruleOf(e, "arriveMaxMinutes")), Math.max(floor, Math.ceil(need / 5) * 5));
+}
+
+/**
+ * From when the customer must be there to meet the helper (2026-12-01): a booked task — the booked
+ * time; "Come later" — the moved time. Null: any time (an urgent task the customer didn't delay).
+ * Before it, the helper can't report the customer absent, so an early helper can't get them charged.
+ */
+export function customerReadyAt(e: ErrandDeal): number | null {
+  const delay = e.customerDelayMinutes ?? 0;
+  if (e.scheduledAt === null && delay === 0) return null;
+  const base = baseArriveBy(e);
+  return base === null ? null : base + delay * MINUTE_MS;
 }
 
 /** Paid but not started well past the arrive-by time: the customer may cancel free or replace them. */
@@ -503,17 +551,27 @@ export function helperLate(e: ErrandDeal, now: number): boolean {
  * A helper is assigned: the customer now has the payment window to pay (the bank holds it).
  * Legacy deals that were paid at posting go straight to "matched".
  */
-function assignHelper(tx: Tx<Deal>, e: ErrandDeal, helperId: string, fee: number, orgId: string | null): void {
+function assignHelper(tx: Tx<Deal>, e: ErrandDeal, helperId: string, fee: number, orgId: string | null, arriveKm?: number): void {
   e.helperId = helperId;
   e.payeeOrgId = orgId;
   e.assignedAt = tx.ctx.now;
+  // this helper's time to arrive, from their distance now; the clock starts when the customer pays
+  e.arriveMinutes = arriveAllowance(e, arriveKm);
+  e.customerDelayMinutes = 0;
   if (e.heldAmount > 0) {
+    e.arriveFrom = tx.ctx.now;
     e.status = "matched";
     return;
   }
+  e.arriveFrom = null;
   e.fee = fee;
   e.status = "awaiting_payment";
   e.payBy = tx.ctx.now + ruleOf(e, "paymentWindowMinutes") * MINUTE_MS;
+}
+
+/** An agreed change of the job's length becomes the task's duration (2026-12-01). */
+function applyMinutes(e: ErrandDeal, change: PriceChange): void {
+  if (typeof change.minutes === "number") e.details = { ...e.details, minutes: change.minutes };
 }
 
 /** A price either side may name: a whole tögrög amount, at least today's minimum. */
@@ -576,6 +634,9 @@ function reopenWithoutHelper(tx: Tx<Deal>, d: ErrandDeal, helperId: string, reas
 function unassignHelper(e: ErrandDeal): void {
   e.enRouteAt = null;
   e.arriveExtendMinutes = 0;
+  e.arriveMinutes = null;
+  e.arriveFrom = null;
+  e.customerDelayMinutes = 0;
   e.absentAt = null;
   e.helperId = null;
   e.payeeOrgId = null;
@@ -698,6 +759,8 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       tx.ev("paid", d.type === "errand" && d.payMode === "direct" ? { amount: cmd.amount, direct: 1 } : { amount: cmd.amount });
       if (d.type === "errand") {
         if (d.helperId === null) fail("INVARIANT_BROKEN", `Errand ${d.id} awaiting payment without a helper`);
+        // the helper sets off now: their arrive time counts from here (matches chosen before this rule keep the old count)
+        if (d.arriveMinutes !== null && d.arriveMinutes !== undefined) d.arriveFrom = ctx.now;
         d.status = "matched";
         d.payBy = null;
       } else {
@@ -724,7 +787,7 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       if (e.mode !== "now") fail("ILLEGAL_TRANSITION", "Scheduled tasks take applications, not instant accepts");
       if (customerChoosesHelper(e.category)) fail("ILLEGAL_TRANSITION", "The customer chooses who does this task");
       requireInvited(e, u.id, ctx.now);
-      assignHelper(tx, e, u.id, e.postedFee, orgFor(u, e.category));
+      assignHelper(tx, e, u.id, e.postedFee, orgFor(u, e.category), cmd.arriveKm);
       tx.ev("accepted", { helperId: u.id });
       break;
     }
@@ -802,7 +865,7 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
         offer.at = ctx.now;
         tx.ev("offer_priced", { helperId: u.id, price: offer.price as number, by: "helper" });
       } else {
-        assignHelper(tx, e, u.id, offer.price as number, offer.orgId);
+        assignHelper(tx, e, u.id, offer.price as number, offer.orgId, cmd.arriveKm);
         tx.ev("chosen", { helperId: u.id, fee: e.fee, by: "helper_accepted" });
       }
       break;
@@ -871,7 +934,7 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
         fail("ILLEGAL_TRANSITION", "Waiting for the helper to answer your price");
       const fee = (offer as NonNullable<typeof offer>).price ?? e.postedFee;
       // the organisation they applied through is paid (the database re-checks they still belong to it)
-      assignHelper(tx, e, cmd.helperId, fee, (offer as NonNullable<typeof offer>).orgId);
+      assignHelper(tx, e, cmd.helperId, fee, (offer as NonNullable<typeof offer>).orgId, cmd.arriveKm);
       tx.ev("chosen", { helperId: cmd.helperId, fee: e.fee, by: ctx.actor.kind === "system" ? "auto" : "customer" });
       break;
     }
@@ -927,7 +990,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
           // a full search window starts, and helpers are notified again. Free within the grace
           // after being chosen; later it counts against the helper (escalating pause, in the DB).
           requireStatus(d, "cancel", "awaiting_payment", "matched", "in_progress");
-          const late = d.assignedAt === null || ctx.now - d.assignedAt > ruleOf(d, "backOutGraceMinutes") * MINUTE_MS;
+          // a customer who asked them to come later changed the plan: backing out is free (2026-12-01) —
+          // but only before the job starts and before that later time, not for the rest of the job
+          const ready = customerReadyAt(d);
+          const excused = (d.customerDelayMinutes ?? 0) > 0 && d.status !== "in_progress" && ready !== null && ctx.now < ready;
+          const late = !excused && (d.assignedAt === null || ctx.now - d.assignedAt > ruleOf(d, "backOutGraceMinutes") * MINUTE_MS);
           reopenWithoutHelper(tx, d, u.id, "helper_backed_out");
           if (late) {
             tx.effects.push({ kind: "helper_penalty", helperId: u.id, dealId: d.id });
@@ -1092,16 +1159,35 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
             : fail("FORBIDDEN", "Only the customer or the assigned helper can propose a price");
       requireStatus(e, "propose a new price for", "matched", "in_progress", "check");
       if (e.priceChange?.status === "awaiting_payment") fail("ILLEGAL_TRANSITION", "The agreed new price is waiting for payment");
+      // a new length for the job (2026-12-01): 30 min – 8 h in 30-minute steps, before it's done
+      const minutes = cmd.minutes ?? null;
+      if (minutes !== null) {
+        if (e.status === "check") fail("ILLEGAL_TRANSITION", "The job is done; offer a lower price instead");
+        if (!Number.isInteger(minutes) || minutes < 30 || minutes > 480 || minutes % 30 !== 0)
+          fail("INVALID_INPUT", "Duration must be 30 minutes to 8 hours, in 30-minute steps");
+        if (minutes === e.details.minutes) fail("INVALID_INPUT", "That is already the time");
+        // more time can't cost less, less time can't cost more
+        if ((minutes > e.details.minutes && cmd.price < e.fee) || (minutes < e.details.minutes && cmd.price > e.fee))
+          fail("INVALID_INPUT", "The price must follow the change of time");
+      }
       if (e.status === "check") {
         // after "done" (2026-11-24, "settle it between you first"): only a lower price — a partial
         // refund, by agreement — may be offered, down to 0; the minimum price doesn't apply
         assertMoney(cmd.price, "price");
         if (cmd.price >= e.fee) fail("INVALID_INPUT", "After the job only a lower price (a partial refund) can be offered");
       } else checkPrice(e, cmd.price, ctx.now);
-      if (cmd.price === e.fee) fail("INVALID_INPUT", "That is already the price");
+      if (cmd.price === e.fee && minutes === null) fail("INVALID_INPUT", "That is already the price");
       // a new proposal from either side replaces the last one (it's an answer, too)
-      e.priceChange = { fee: cmd.price, from: e.fee, by, status: "proposed", providerRef: null, at: ctx.now };
-      tx.ev("price_proposed", { price: cmd.price, by });
+      e.priceChange = {
+        fee: cmd.price,
+        from: e.fee,
+        ...(minutes !== null ? { minutes, fromMinutes: e.details.minutes } : {}),
+        by,
+        status: "proposed",
+        providerRef: null,
+        at: ctx.now,
+      };
+      tx.ev("price_proposed", minutes !== null ? { price: cmd.price, by, minutes } : { price: cmd.price, by });
       break;
     }
 
@@ -1125,14 +1211,21 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       if (e.payMode === "direct") {
         // direct: the helper's price isn't held, so an agreed change simply counts
         e.fee = proposal.fee;
+        applyMinutes(e, proposal);
         e.priceChange = null;
         tx.ev("price_agreed", { from: proposal.from, to: proposal.fee, refund: 0 });
       } else if (diff < 0) {
         // lower: the difference goes back to the customer straight from the hold
         tx.fromHold("refund", -diff, ext(e.customerId));
         e.fee = proposal.fee;
+        applyMinutes(e, proposal);
         e.priceChange = null;
         tx.ev("price_agreed", { from: proposal.from, to: proposal.fee, refund: -diff });
+      } else if (diff === 0) {
+        // only the time changed (the Ops rate added nothing): it counts at once
+        applyMinutes(e, proposal);
+        e.priceChange = null;
+        tx.ev("price_agreed", { from: proposal.from, to: proposal.fee, refund: 0 });
       } else {
         // higher: it counts once the customer has paid the difference (held like the rest)
         e.priceChange = { ...proposal, status: "awaiting_payment" };
@@ -1170,6 +1263,7 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       if (cmd.amount !== due) fail("PAYMENT_MISMATCH", `Expected ₮${due}, provider confirmed ₮${cmd.amount}`);
       tx.payIn(cmd.amount, e.customerId, cmd.providerRef);
       e.fee = change.fee;
+      applyMinutes(e, change);
       e.priceChange = { ...change, status: "paid", providerRef: cmd.providerRef };
       tx.ev("price_paid", { amount: cmd.amount, to: change.fee });
       break;
@@ -1306,8 +1400,27 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       requireAssignedHelper(ctx, e);
       requireStatus(e, "report the customer absent on", "in_progress");
       if (e.absentAt) fail("ILLEGAL_TRANSITION", "Already reported; the customer is being asked");
+      // not before the customer is due (booked time / "come later"): an early helper can't get them charged
+      const ready = customerReadyAt(e);
+      if (ready !== null && ctx.now < ready) fail("ILLEGAL_TRANSITION", "The customer isn't due yet");
       e.absentAt = ctx.now;
       tx.ev("customer_absent", { helperId: e.helperId as string });
+      break;
+    }
+
+    case "customer_delay": {
+      // "Come later" (2026-12-01): the customer's own delay moves arrive-by and when they must be ready;
+      // it never counts against the helper, and backing out after it is free
+      const e = asErrand(d, "ask for more time on");
+      const u = requireUser(ctx);
+      if (u.id !== e.customerId) fail("FORBIDDEN", "Only the customer can ask the helper to come later");
+      requireStatus(e, "ask for more time on", "awaiting_payment", "matched");
+      if (!Number.isInteger(cmd.minutes) || cmd.minutes < 5 || cmd.minutes > 120) fail("INVALID_INPUT", "Minutes must be 5–120");
+      const total = (e.customerDelayMinutes ?? 0) + cmd.minutes;
+      if (total > ruleOf(e, "maxCustomerDelayMinutes"))
+        fail("INVALID_INPUT", `At most ${ruleOf(e, "maxCustomerDelayMinutes")} extra minutes per job`);
+      e.customerDelayMinutes = total;
+      tx.ev("customer_delay", { minutes: cmd.minutes, total });
       break;
     }
 

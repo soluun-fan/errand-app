@@ -216,6 +216,35 @@ export function DealView(p: DealViewProps) {
           {(deal.arriveExtendMinutes ?? 0) > 0 && !helperLate(deal, serverNow) && (
             <Note tone="grey">{t("noShow.customerDelay", { helper: helperName, n: deal.arriveExtendMinutes ?? 0 })}</Note>
           )}
+          {isCustomer && (deal.customerDelayMinutes ?? 0) > 0 && (
+            <Note tone="grey">{t("comeLater.note", { helper: helperName, time: fmtClock(arriveBy(deal) as number) })}</Note>
+          )}
+          {/* "come later" (2026-12-01): the customer's own delay moves arrive-by and never counts against the helper */}
+          {isCustomer && (p.delayOptions?.length ?? 0) > 0 && (
+            <ConfirmSheet
+              action={p.action}
+              fields={{ ...fields, intent: "customer_delay" }}
+              trigger={t("comeLater.open")}
+              triggerClass={`${btn.text} min-h-10 self-start px-1 text-brand-ink`}
+              title={t("comeLater.title", { helper: helperName })}
+              body={t("comeLater.body", { helper: helperName, max: ruleOf(deal, "maxCustomerDelayMinutes") })}
+              confirmLabel={t("comeLater.send")}
+            >
+              <fieldset className="flex flex-col gap-2">
+                <legend className="sr-only">{t("comeLater.title", { helper: helperName })}</legend>
+                {p.delayOptions?.map((n, i) => (
+                  <label
+                    key={n}
+                    className="flex min-h-12 items-center gap-3 rounded-input border border-line px-3 has-[:checked]:border-ink"
+                  >
+                    <input type="radio" name="minutes" value={n} defaultChecked={i === 0} required className="h-5 w-5 accent-ink" />
+                    <span className="flex-1 font-semibold">{t("comeLater.minutes", { n })}</span>
+                    <span className="tabular-nums text-ink-2">{fmtClock((arriveBy(deal) as number) + n * 60_000)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </ConfirmSheet>
+          )}
         </div>
       )}
       {isCustomer && deal.status === "in_progress" && deal.absentAt && (
@@ -245,6 +274,7 @@ export function DealView(p: DealViewProps) {
           otherName={helperName}
           action={p.action}
           t={t}
+          timeOptions={p.timeOptions}
           pay={
             deal.priceChange?.status === "awaiting_payment" ? (
               <PaySheet

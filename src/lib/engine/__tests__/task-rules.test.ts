@@ -16,10 +16,34 @@ function post(cfg: EngineConfig): ErrandDeal {
 }
 
 describe("a task runs by the rules it was posted with", () => {
-  const custom: EngineConfig = { ...DEFAULT_CONFIG, paymentWindowMinutes: 20, backOutGraceMinutes: 2, nowMatchWindowMinutes: 45, applicationMinutes: 30, autoPickMinutes: 5 };
+  const custom: EngineConfig = {
+    ...DEFAULT_CONFIG,
+    paymentWindowMinutes: 20,
+    backOutGraceMinutes: 2,
+    nowMatchWindowMinutes: 45,
+    applicationMinutes: 30,
+    autoPickMinutes: 5,
+  };
 
   it("copies the timings onto the task", () => {
-    expect(post(custom).details.rules).toEqual({ paymentWindowMinutes: 20, backOutGraceMinutes: 2, rematchWindowMinutes: 45, applicationMinutes: 30, autoPickMinutes: 5, arriveMinutes: 45, lateGraceMinutes: 15, settleHours: 24, absentGraceMinutes: 10, maxDelayMinutes: 30, keepFeeOnCancel: 1, topUpWaitMinutes: 30 });
+    expect(post(custom).details.rules).toEqual({
+      paymentWindowMinutes: 20,
+      backOutGraceMinutes: 2,
+      rematchWindowMinutes: 45,
+      applicationMinutes: 30,
+      autoPickMinutes: 5,
+      arriveMinutes: 45,
+      lateGraceMinutes: 15,
+      settleHours: 24,
+      absentGraceMinutes: 10,
+      maxDelayMinutes: 30,
+      arrivePrepMinutes: 15,
+      arriveMaxMinutes: 90,
+      travelMinPerKm: 3,
+      maxCustomerDelayMinutes: 120,
+      keepFeeOnCancel: 1,
+      topUpWaitMinutes: 30,
+    });
   });
 
   it("uses them: payment window, free back-out window", () => {
@@ -44,7 +68,15 @@ describe("helper notification waves from the settings", () => {
     { radiusKm: 1, max: 2, seconds: 30 },
     { radiusKm: 1000, max: 50, seconds: 0 },
   ];
-  const c = (helperId: string, distanceKm: number | null) => ({ helperId, distanceKm, ratingSum: 0, ratingCount: 0, completed: 0, offers30d: 0, won30d: 0 });
+  const c = (helperId: string, distanceKm: number | null) => ({
+    helperId,
+    distanceKm,
+    ratingSum: 0,
+    ratingCount: 0,
+    completed: 0,
+    offers30d: 0,
+    won30d: 0,
+  });
 
   it("paces and limits by the given waves", () => {
     expect(dueWave(-1, null, T0, waves)).toBe(0);
@@ -55,6 +87,10 @@ describe("helper notification waves from the settings", () => {
     expect(first).toHaveLength(2); // at most `max`, nearest first
     expect(first.map((x) => x.helperId)).not.toContain("far"); // outside 1 km
     expect(first.map((x) => x.helperId)).not.toContain("nopos"); // no position: only the last wave
-    expect(pickWave([c("far", 5), c("nopos", null)], 1, new Set(), waves).map((x) => x.helperId).sort()).toEqual(["far", "nopos"]);
+    expect(
+      pickWave([c("far", 5), c("nopos", null)], 1, new Set(), waves)
+        .map((x) => x.helperId)
+        .sort(),
+    ).toEqual(["far", "nopos"]);
   });
 });

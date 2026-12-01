@@ -2,25 +2,9 @@ import type { JobVariety } from "./job-varieties";
 import type { CategoryId } from "./config";
 
 export type ErrandStatus =
-  | "awaiting_payment"
-  | "open"
-  | "matched"
-  | "in_progress"
-  | "check"
-  | "disputed"
-  | "released"
-  | "refunded"
-  | "cancelled"
-  | "expired";
+  "awaiting_payment" | "open" | "matched" | "in_progress" | "check" | "disputed" | "released" | "refunded" | "cancelled" | "expired";
 
-export type GoodsStatus =
-  | "awaiting_payment"
-  | "held"
-  | "check"
-  | "disputed"
-  | "released"
-  | "refunded"
-  | "cancelled";
+export type GoodsStatus = "awaiting_payment" | "held" | "check" | "disputed" | "released" | "refunded" | "cancelled";
 
 export type DealStatus = ErrandStatus | GoodsStatus;
 
@@ -87,8 +71,24 @@ export interface ErrandDetails {
 export const LANGUAGES = ["en", "ru", "zh", "ko", "ja", "de", "kk"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export const CONDITION_FLAGS = ["driver", "car", "checked", "onTime", "call", "handoverCode", "priorExperience", "elderCareExperience", "childCareExperience",
-  "insulatedBag", "askSubstitutions", "protectSurfaces", "updates", "fragranceFree", "references", "followRoutine"] as const;
+export const CONDITION_FLAGS = [
+  "driver",
+  "car",
+  "checked",
+  "onTime",
+  "call",
+  "handoverCode",
+  "priorExperience",
+  "elderCareExperience",
+  "childCareExperience",
+  "insulatedBag",
+  "askSubstitutions",
+  "protectSurfaces",
+  "updates",
+  "fragranceFree",
+  "references",
+  "followRoutine",
+] as const;
 export type ConditionFlag = (typeof CONDITION_FLAGS)[number];
 export const POSTABLE_CONDITION_FLAGS: readonly Exclude<ConditionFlag, "checked">[] = CONDITION_FLAGS.filter(
   (flag): flag is Exclude<ConditionFlag, "checked"> => flag !== "checked",
@@ -154,6 +154,14 @@ export interface TaskRules {
   absentGraceMinutes?: number;
   /** "Need more time?": at most this many minutes in total per job. */
   maxDelayMinutes?: number;
+  /** Arrive-by from distance (2026-12-01): minutes to get ready… */
+  arrivePrepMinutes?: number;
+  /** …plus this many minutes per km to the start… */
+  travelMinPerKm?: number;
+  /** …at most this long in total (a far-away or faked position can't make the customer wait for hours). */
+  arriveMaxMinutes?: number;
+  /** "Come later" from the customer: at most this many minutes in total per job. */
+  maxCustomerDelayMinutes?: number;
   /**
    * 1 = our service fee is kept when the customer cancels after a helper was chosen and paid
    * (2026-11-27, it covers the payment processing already paid). Tasks posted before: 0 (refunded).
@@ -269,6 +277,15 @@ export interface ErrandDeal extends DealBase {
   enRouteAt?: number | null;
   /** Minutes the helper added to arrive-by ("Need more time?", e.g. traffic). No late mark within them. */
   arriveExtendMinutes?: number;
+  /**
+   * Minutes this helper has to arrive (2026-12-01): getting ready + travel for their distance when
+   * chosen, never less than the task's arrive minutes. Null on older tasks (the rule applies).
+   */
+  arriveMinutes?: number | null;
+  /** When the arrive clock started: the customer's payment (the helper doesn't go before it). Null: assignedAt. */
+  arriveFrom?: number | null;
+  /** Extra minutes the customer asked for ("Come later"). Moves arrive-by and when they must be ready; never a late mark. */
+  customerDelayMinutes?: number;
   /** The helper reported the customer isn't there; the customer has a short time to answer. */
   absentAt?: number | null;
   /**
@@ -386,6 +403,10 @@ export interface PriceChange {
   fee: number;
   /** The helper's fee when it was proposed. */
   from: number;
+  /** A change of the job's length (2026-12-01): the new duration in minutes; the price follows the Ops rate. */
+  minutes?: number | null;
+  /** The duration when it was proposed. */
+  fromMinutes?: number | null;
   by: "customer" | "helper";
   status: "proposed" | "awaiting_payment" | "paid";
   /** Set when the extra was paid (makes the webhook idempotent). */
@@ -398,19 +419,19 @@ export interface PriceChange {
 export type Command =
   | { type: "confirm_payment"; providerRef: string; amount: number }
   | { type: "claim" } // goods: buyer attaches to the deal before paying
-  | { type: "accept" } // errand now-mode: first helper wins
+  | { type: "accept"; arriveKm?: number } // errand now-mode: first helper wins (arriveKm: their distance to the start)
   | { type: "apply"; note: string; price?: number } // helper: take the posted price, or name their own
   | { type: "reprice"; price: number } // helper: name a new price on their own offer
   | { type: "counter"; helperId: string; price: number } // customer: answer one helper with a price
-  | { type: "accept_counter" } // helper: accept the customer's price → matched, customer pays
+  | { type: "accept_counter"; arriveKm?: number } // helper: accept the customer's price → matched, customer pays
   | { type: "set_price"; price: number } // customer: change the posted price while still open
-  | { type: "propose_price"; price: number } // after matching: customer or helper proposes a new fee
+  | { type: "propose_price"; price: number; minutes?: number } // after matching: a new fee (and, with minutes, a new duration)
   | { type: "answer_price"; accept: boolean } // the other side accepts or declines it
   | { type: "withdraw_price" } // drop a proposal (or an accepted increase not paid yet)
   | { type: "confirm_price"; providerRef: string; amount: number } // provider webhook: the extra was paid
   | { type: "decline_invite" } // the invited helper says no (opens the task, or ends it)
   | { type: "open_to_all" } // customer: stop waiting for the invited helper, let everyone apply
-  | { type: "choose"; helperId: string } // customer — or the system for "Choose for me"
+  | { type: "choose"; helperId: string; arriveKm?: number } // customer — or the system for "Choose for me"
   | { type: "withdraw_offer"; helperId?: string } // helper takes back an application (or the system, once they're busy elsewhere)
   | { type: "cancel"; reason?: string } // customer may say why (CANCEL_REASONS, 2026-11-22)
   /** System only: the helper got booked (paid) elsewhere before this task was paid — no penalty. */
@@ -420,6 +441,7 @@ export type Command =
   | { type: "on_my_way" } // helper: set off; location shared from now
   | { type: "need_time"; minutes: number } // helper: running late (traffic) — arrive-by moves, no late mark
   | { type: "customer_absent" } // helper at the place, the customer doesn't respond
+  | { type: "customer_delay"; minutes: number } // customer: "come later" — arrive-by and ready-by move, never a late mark
   | { type: "customer_present" } // customer: "I'm here" — stops the countdown
   | { type: "absent_cancel" } // system: the customer never answered — cancelled, the helper is paid the trip
   | { type: "escalate_offer" } // system: a partial-refund offer after "done" went unanswered — Ops decides

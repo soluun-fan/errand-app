@@ -266,6 +266,32 @@ export type Database = {
           },
         ];
       };
+      deal_reminders: {
+        Row: {
+          deal_id: string;
+          kind: string;
+          sent_at: string;
+        };
+        Insert: {
+          deal_id: string;
+          kind: string;
+          sent_at?: string;
+        };
+        Update: {
+          deal_id?: string;
+          kind?: string;
+          sent_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deal_reminders_deal_id_fkey";
+            columns: ["deal_id"];
+            isOneToOne: false;
+            referencedRelation: "deals";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       deals: {
         Row: {
           id: string;
@@ -349,6 +375,9 @@ export type Database = {
           en_route_at: string | null;
           arrive_extend_minutes: number | null;
           absent_at: string | null;
+          arrive_minutes: number | null;
+          arrive_from: string | null;
+          customer_delay_minutes: number | null;
         };
         Insert: {
           id?: string;
@@ -432,6 +461,9 @@ export type Database = {
           en_route_at?: string | null;
           arrive_extend_minutes?: number | null;
           absent_at?: string | null;
+          arrive_minutes?: number | null;
+          arrive_from?: string | null;
+          customer_delay_minutes?: number | null;
         };
         Update: {
           id?: string;
@@ -515,6 +547,9 @@ export type Database = {
           en_route_at?: string | null;
           arrive_extend_minutes?: number | null;
           absent_at?: string | null;
+          arrive_minutes?: number | null;
+          arrive_from?: string | null;
+          customer_delay_minutes?: number | null;
         };
         Relationships: [
           {
@@ -2100,6 +2135,10 @@ export type Database = {
           absent_grace_minutes: number;
           max_delay_minutes: number;
           top_up_wait_minutes: number;
+          arrive_prep_minutes: number;
+          arrive_max_minutes: number;
+          max_customer_delay_minutes: number;
+          late_warn_minutes: number;
         };
         Insert: {
           id?: boolean;
@@ -2151,6 +2190,10 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
+          arrive_prep_minutes?: number;
+          arrive_max_minutes?: number;
+          max_customer_delay_minutes?: number;
+          late_warn_minutes?: number;
         };
         Update: {
           id?: boolean;
@@ -2202,6 +2245,10 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
+          arrive_prep_minutes?: number;
+          arrive_max_minutes?: number;
+          max_customer_delay_minutes?: number;
+          late_warn_minutes?: number;
         };
         Relationships: [
           {

@@ -19,7 +19,9 @@ import { getViewer } from "@/lib/auth";
 import { getJobForHelper, publicProfiles, timeline } from "@/lib/deals/queries";
 import {
   TERMINAL_STATUSES,
+  arriveAllowance,
   arriveBy,
+  customerReadyAt,
   categoryConfig,
   categoryTrust,
   errandSplit,
@@ -47,6 +49,9 @@ import { workedTogether } from "@/lib/care";
 import { TaskPhotoGrid } from "@/components/task-photo-grid";
 import { SafetyBar } from "@/components/safety-bar";
 import { PriceChangeCard } from "@/components/price-change-card";
+import { timeOptions } from "@/lib/live-task-rules";
+import { arriveKmFor } from "@/lib/arrive";
+import { pricingConfig } from "@/lib/pricing";
 import { SOS_STATUSES } from "@/lib/incident-rules";
 import { CUSTOMER_TAGS } from "@/lib/labels";
 import { liveSos } from "@/lib/incidents";
@@ -156,6 +161,17 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
     : deal.mode === "schedule" && deal.matchBy
       ? t("job.flexibleFor", { time: fmtDateTime(deal.matchBy, locale), dur: duration }) // not urgent: open until then
       : t("job.nowFor", { dur: duration });
+  // urgent and still open: how long this helper would have to arrive, from where they are now
+  const chooseKm =
+    !mine && deal.scheduledAt === null && (deal.status === "open" || deal.status === "awaiting_payment")
+      ? await arriveKmFor(me, deal)
+      : undefined;
+  const ifChosen =
+    !mine && deal.scheduledAt === null && (deal.status === "open" || deal.status === "awaiting_payment")
+      ? chooseKm === undefined
+        ? t("fairTime.ifChosenNoKm", { n: arriveAllowance(deal) })
+        : t("fairTime.ifChosen", { n: arriveAllowance(deal, chooseKm), km: chooseKm.toFixed(1) })
+      : null;
   const effort = [
     dt.contactless && t("job.contactless"),
     dt.parking === "yes" ? t("details.parkingYes") : dt.parking === "no" ? t("details.parkingNo") : null,
@@ -422,6 +438,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             <span className="font-semibold">{t("standards.arriveBy", { time: fmtClock(arriveBy(deal) as number) })}</span>{" "}
             {helperLate(deal, now) ? t("standards.youAreLate") : deal.enRouteAt ? t("noShow.enRouteNote") : t("standards.arriveHint")}
           </Note>
+          {(deal.customerDelayMinutes ?? 0) > 0 && (
+            <div className="mt-2">
+              <Note tone="info">{t("comeLater.helperNote", { time: fmtClock(arriveBy(deal) as number) })}</Note>
+            </div>
+          )}
           {/* "On my way" shares the helper's location from now; "Need more time?" for traffic (2026-11-24) */}
           {!helperLate(deal, now) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -455,6 +476,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
         <div className="mx-auto w-full max-w-2xl px-5 pt-3">
           {deal.absentAt ? (
             <Note tone="warn">{t("noShow.waiting", { time: fmtClock(deal.absentAt + ruleOf(deal, "absentGraceMinutes") * 60_000) })}</Note>
+          ) : customerReadyAt(deal) !== null && now < (customerReadyAt(deal) as number) ? (
+            // not before the customer is due (booked time / "come later"): an early helper can't get them charged
+            <p className="text-small text-ink-2">{t("fairTime.absentFrom", { time: fmtClock(customerReadyAt(deal) as number) })}</p>
           ) : (
             <ConfirmSheet
               action={jobAction}
@@ -567,7 +591,15 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
       {mine && directPayOpen(deal) && <DirectPayHelperCard dealId={deal.id} state={await directPayState(deal)} action={jobAction} t={t} />}
       {mine && <SafetyBar dealId={deal.id} showSos={(SOS_STATUSES as readonly string[]).includes(deal.status)} live={sos} />}
       {mine && (
-        <PriceChangeCard deal={deal} me="helper" otherName={customer?.name ?? t("deal.customer")} action={jobAction} pay={null} t={t} />
+        <PriceChangeCard
+          deal={deal}
+          me="helper"
+          otherName={customer?.name ?? t("deal.customer")}
+          action={jobAction}
+          pay={null}
+          t={t}
+          timeOptions={mine ? timeOptions(deal, await pricingConfig()) : []}
+        />
       )}
 
       {/* the key facts in one lined card (PleaseHelp-style): what it pays · what to buy · when */}
@@ -605,6 +637,8 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
               <>
                 <span className="block text-title font-bold">{when}</span>
                 {effort.length > 0 && <span className="block text-small text-ink-2">{effort.join(" · ")}</span>}
+                {/* fair time (2026-12-01): the helper knows their arrive time before taking the job */}
+                {ifChosen && <span className="mt-1 block text-small font-medium text-ink">{ifChosen}</span>}
               </>
             ),
           },

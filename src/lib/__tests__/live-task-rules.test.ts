@@ -50,6 +50,6 @@ it("the sentence follows the job: getting ready, on the way, late, working", () 
   const d = paid("A");
   expect(liveLine(d, at(5))).toBe("matched");
   expect(liveLine({ ...d, enRouteAt: at(6) }, at(7))).toBe("onWay");
-  expect(liveLine(d, at(41) + 1)).toBe("late");
+  expect(liveLine(d, at(42) + 1)).toBe("late"); // arrive-by counts from the payment at 2 min
   expect(liveLine({ ...d, status: "in_progress" }, at(60))).toBe("working");
 });

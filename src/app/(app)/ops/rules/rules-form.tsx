@@ -58,8 +58,12 @@ const GROUPS: {
     title: "standards",
     fields: [
       ["arriveMinutes", "min"],
+      ["arrivePrepMinutes", "min"],
+      ["arriveMaxMinutes", "min"],
       ["lateGraceMinutes", "min"],
+      ["lateWarnMinutes", "min"],
       ["maxDelayMinutes", "min"],
+      ["maxCustomerDelayMinutes", "min"],
       ["absentGraceMinutes", "min"],
       ["topUpWaitMinutes", "min"],
       ["settleHours", "h"],
@@ -172,7 +176,9 @@ export function RulesForm({ r }: { r: PlatformRules }) {
         </p>
       )}
       {state.done && <p className="text-small text-held">{t("opsRules.saved")}</p>}
-      <SubmitButton className="min-h-12 rounded-input bg-ink px-4 font-bold text-white" busy={pending}>{t("opsRules.save")}</SubmitButton>
+      <SubmitButton className="min-h-12 rounded-input bg-ink px-4 font-bold text-white" busy={pending}>
+        {t("opsRules.save")}
+      </SubmitButton>
     </form>
   );
 }
