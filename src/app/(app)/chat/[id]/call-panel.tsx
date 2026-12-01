@@ -3,10 +3,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { btn } from "@/components/ui";
 import { useT } from "@/i18n/client";
-import { RING_TIMEOUT_MS, type CallLog } from "@/lib/call-rules";
+import { MAX_CALL_SECONDS, RING_TIMEOUT_MS, type CallLog } from "@/lib/call-rules";
 import { browserClient } from "@/lib/supabase/browser";
 import { answerCall, callSetup, callStatus, endCall, getIncoming, placeCall } from "./actions";
-import { Mic, MicOff, Phone, Video, VideoOff } from "lucide-react";
+import { Camera, Mic, MicOff, Phone, Video, VideoOff } from "lucide-react";
 import { Ico } from "@/components/icon";
 
 type Phase = "idle" | "outgoing" | "incoming" | "connecting" | "live" | "ended";
@@ -292,9 +292,17 @@ export function CallPanel({
     return () => clearTimeout(id);
   }, [phase]);
 
+  // 30 minutes at most (MAX_CALL_SECONDS): end it cleanly, logged as a normal call; they can call again
+  const timeUp = useEffectEvent(() =>
+    hangUp({ kind: "ended", video, seconds: MAX_CALL_SECONDS }, t("call.timeLimit", { n: MAX_CALL_SECONDS / 60 })),
+  );
   useEffect(() => {
     if (phase !== "live") return;
-    const id = setInterval(() => setSeconds(Math.round((Date.now() - startedAt.current) / 1000)), 1000);
+    const id = setInterval(() => {
+      const s = Math.round((Date.now() - startedAt.current) / 1000);
+      setSeconds(s);
+      if (s >= MAX_CALL_SECONDS) void timeUp();
+    }, 1000);
     return () => clearInterval(id);
   }, [phase]);
 
@@ -321,14 +329,20 @@ export function CallPanel({
     <>
       {canCall && !active && phase !== "incoming" && (
         <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => start(false)} className={btn.secondary}>
+          {/* voice first; video is the smaller choice — to show something, a photo is quicker and
+              stays in the chat as a record (owner, 2026-12-01: "encourage more of the photo sending") */}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => start(false)} className={`${btn.secondary} flex-1`}>
               <Ico as={Phone} /> {t("call.voice")}
             </button>
-            <button type="button" onClick={() => start(true)} className={btn.secondary}>
-              <Ico as={Video} /> {t("call.video")}
+            <button type="button" onClick={() => start(true)} className={`${btn.secondary} flex-none px-3`} aria-label={t("call.video")}>
+              <Ico as={Video} />
             </button>
           </div>
+          <p className="flex items-start gap-1.5 text-caption text-ink-2">
+            <Ico as={Camera} size={14} className="mt-0.5 flex-none" />
+            {t("call.photoHint")}
+          </p>
           <p className="text-caption text-ink-2">{t("call.privacyNote")}</p>
         </div>
       )}

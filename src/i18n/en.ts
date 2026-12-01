@@ -1546,6 +1546,8 @@ export const en = {
     unsupported: "This browser can't make calls. Try Chrome or Safari, or send a voice message.",
     notAllowed: "Calls are only possible during an active task.",
     privacyNote: "Calls aren't recorded. A line in the chat shows the call happened.",
+    photoHint: "Need to show something? A photo is quicker and stays in the chat — tap the camera below.",
+    timeLimit: "Calls end after {n} minutes. Call again if you need more time.",
     log: { missed: "Missed call", declined: "Call declined", failed: "Call couldn't connect", ended: "Call · {time}", video: "Video" },
     record: "Voice message",
     stopSend: "Stop & send",

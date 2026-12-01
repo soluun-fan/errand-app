@@ -569,3 +569,10 @@ Owner asked how to find more places in the map search. Saved and recent places w
 - Clear Ulaanbaatar shorthand is searched as the full words first: "13 хор" → "13-р хороолол", "45 байр" → "45-р байр", district abbreviations (БЗД, СБД, ХУД, БГД, ЧД, СХД, УБ) (`src/lib/place-query.ts`).
 - When a search finds fewer than 3 places, it is tried again written another way, at most two extra searches: Latin typing → Cyrillic ("nomin" → "номин"), Cyrillic brand names → Latin ("эмарт" → "emart"). Results are merged without repeats; a failed extra search never loses the first results.
 - Still open: the free public search service (Photon by komoot) answered "503 busy" after a handful of quick searches in testing. With many users at once, searches could fail. Options for the owner: turn on the Google fallback (built, needs `GOOGLE_PLACES_KEY`), or run our own Photon with only Mongolia's map data on a small server.
+
+## 2026-12-01 — Calls: relay only, 30-minute limit, photos before video
+
+- Owner compared Cloudflare's options. We keep **TURN only** (our own one-to-one calls): about 1,000 GB free a month, then $0.05/GB. RealtimeKit would bill every person per minute ($0.0005 voice, $0.002 video) for screens we already have; the SFU is for group calls. At 1,000 jobs a day with a 5-minute call each: voice stays free on TURN vs ~$145/month on RealtimeKit.
+- Calls stay free for customers and helpers. A 10-minute voice call costs about 1₮ on the relay against a 1,000–5,000₮ service fee.
+- **A call ends by itself after 30 minutes** (`MAX_CALL_SECONDS`), logged as a normal call; they can call again. Cloudflare has no spending cap. The limit is in the browser; enough against accidents, not against someone rewriting the app.
+- Owner: "encourage more of the photo sending than video calls". The call row now has a wide **Call** button and a small video icon, with a line: to show something, a photo is quicker and stays in the chat.

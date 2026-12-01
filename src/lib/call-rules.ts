@@ -24,6 +24,8 @@ export const SIGNAL_TTL_MS = 60 * 60_000;
 export const MAX_SDP_CHARS = 20_000;
 /** Max new calls one person may start per task per minute. */
 export const CALLS_PER_MINUTE = 4;
+/** A call ends by itself after this long (2026-12-01: the relay is paid by data and has no spending cap; call again if needed). */
+export const MAX_CALL_SECONDS = 30 * 60;
 /** Voice messages: at most this long. */
 export const MAX_VOICE_SECONDS = 120;
 
@@ -43,7 +45,9 @@ export function validSdp(sdp: unknown): sdp is string {
 export type CallLog = { kind: "missed" | "declined" | "failed"; video: boolean } | { kind: "ended"; video: boolean; seconds: number };
 
 export function encodeCallLog(c: CallLog): string {
-  return c.kind === "ended" ? `call:ended:${c.video ? "video" : "voice"}:${Math.max(0, Math.round(c.seconds))}` : `call:${c.kind}:${c.video ? "video" : "voice"}`;
+  return c.kind === "ended"
+    ? `call:ended:${c.video ? "video" : "voice"}:${Math.max(0, Math.round(c.seconds))}`
+    : `call:${c.kind}:${c.video ? "video" : "voice"}`;
 }
 
 export function decodeCallLog(text: string): CallLog | null {
