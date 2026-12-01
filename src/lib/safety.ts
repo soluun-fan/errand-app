@@ -138,16 +138,25 @@ export async function adminIds(): Promise<string[]> {
   return (data ?? []).map((r) => r.id);
 }
 
-/** Has this customer never paid for a task? (First task free, 2026-11-22.) Counts real pay-ins only. */
+/**
+ * Does this task get the first-task-free waiver? (First task free, 2026-11-22.) Only for a customer
+ * who has never paid (real pay-ins), and only one free task open at a time — otherwise every post
+ * before the first payment would be free (money review 2026-11-30; owner went with "one open at a time").
+ */
 export async function isFirstTask(customerId: string): Promise<boolean> {
-  const { count, error } = await createAdminClient()
-    .from("ledger_entries")
-    .select("id", { count: "exact", head: true })
-    .eq("kind", "pay_in")
-    .eq("from_account", `ext:${customerId}`);
+  const db = createAdminClient();
+  const [paid, freeOpen] = await Promise.all([
+    db.from("ledger_entries").select("id", { count: "exact", head: true }).eq("kind", "pay_in").eq("from_account", `ext:${customerId}`),
+    db
+      .from("deals")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customerId)
+      .in("status", OPEN_STATUSES)
+      .contains("details", { freeFirst: true }),
+  ]);
   // if we can't tell, charge the normal fee — never give a task away because a lookup failed
-  if (error || count === null) return false;
-  return count === 0;
+  if (paid.error || paid.count === null || freeOpen.error || freeOpen.count === null) return false;
+  return paid.count === 0 && freeOpen.count === 0;
 }
 
 /* ---------- pausing an account (Ops) ---------- */
@@ -171,7 +180,11 @@ export async function pauseAccount(opsId: string, userId: string, days: PauseDay
   const { data } = await db.from("profiles").select("suspended_until").eq("id", userId).maybeSingle<{ suspended_until: string | null }>();
   if (!data) throw new Error("account not found");
   const until = Math.max(now + days * 86_400_000, data.suspended_until ? Date.parse(data.suspended_until) : 0);
-  await db.from("profiles").update({ suspended_until: new Date(until).toISOString() }).eq("id", userId).throwOnError();
+  await db
+    .from("profiles")
+    .update({ suspended_until: new Date(until).toISOString() })
+    .eq("id", userId)
+    .throwOnError();
   await audit(opsId, "account.paused", userId, { days, reason, until: new Date(until).toISOString() });
 }
 

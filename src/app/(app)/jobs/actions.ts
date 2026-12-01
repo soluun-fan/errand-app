@@ -232,6 +232,9 @@ export async function submitProof(raw: ProofSubmit): Promise<{ error?: string; f
   const note = p.kind === "progress" ? (p.note ?? "").replace(/\s+/g, " ").trim().slice(0, 140) || null : null;
   const amount = p.kind === "receipt" ? Number(p.amount) : null;
   if (p.kind === "receipt" && !(Number.isSafeInteger(amount) && (amount as number) > 0)) return { error: t("proof.amountNeeded") };
+  // one top-up per task (engine rule): say so before storing a receipt the engine would refuse
+  if (p.kind === "receipt" && deal.payMode !== "direct" && deal.topUp?.status === "paid" && (amount as number) > deal.itemBudget)
+    return { error: t("proof.secondTopUp", { amount: fmtMoney(deal.itemBudget) }) };
   const clean = (v: unknown, re: RegExp) => (typeof v === "string" && re.test(v) ? v : null);
   try {
     const flags = await recordProof({
@@ -319,7 +322,13 @@ export async function jobAction(_prev: ActionResult, form: FormData): Promise<Ac
       if (isDealConflict(e) || e instanceof EngineError) return { error: t("error.changed") };
       throw e;
     }
-    await notify([d.customerId], { title: "push.shopQrTitle", body: "push.shopQrBody", params: { title: d.title }, url: `/chat/${d.id}`, tag: `chat-${d.id}` }).catch(() => undefined);
+    await notify([d.customerId], {
+      title: "push.shopQrTitle",
+      body: "push.shopQrBody",
+      params: { title: d.title },
+      url: `/chat/${d.id}`,
+      tag: `chat-${d.id}`,
+    }).catch(() => undefined);
     redirect(`/chat/${d.id}`);
   }
 

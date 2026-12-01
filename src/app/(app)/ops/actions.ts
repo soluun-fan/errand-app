@@ -21,7 +21,7 @@ import { closeSupportRequest, saveSupportSettings } from "@/lib/support";
 import { cleanFacebook } from "@/lib/support-rules";
 import { resolveUnpaid } from "@/lib/direct-pay";
 import { decideBadge } from "@/lib/badges";
-import { decideWithdrawal, markAccountChecked } from "@/lib/withdrawals";
+import { decideWithdrawal, markAccountChecked, requestedWithdrawal } from "@/lib/withdrawals";
 import { resolveError } from "@/lib/error-log";
 import type { Wave } from "@/lib/dispatch/plan";
 import { isDealConflict, runCommand } from "@/lib/db/deals";
@@ -88,7 +88,9 @@ export async function pauseAccountAction(_prev: ActionResult, form: FormData): P
   if (!viewer) return { error: t("ops.notAdmin") };
   const userId = parseOr(Uuid, form.get("userId"));
   const days = Number(form.get("days"));
-  const reason = String(form.get("reason") ?? "").trim().slice(0, 500);
+  const reason = String(form.get("reason") ?? "")
+    .trim()
+    .slice(0, 500);
   if (!userId || !(PAUSE_DAYS as readonly number[]).includes(days)) return { error: t("error.generic") };
   if (reason.length < 5) return { error: t("opsIncidents.noteNeeded") };
   if (userId === viewer.profile.id) return { error: t("error.generic") };
@@ -464,13 +466,15 @@ export async function decideWithdrawalAction(_prev: ActionResult, form: FormData
   // first payout to this account (2026-11-26): the name the bank showed before the transfer checks it
   const bankHolderName = String(form.get("bankHolderName") ?? "").trim();
   if (sent && bankHolderName) {
-    const helperId = parseOr(Uuid, String(form.get("helperId") ?? ""));
-    if (!helperId) return { error: t("error.changed") };
-    const checked = await markAccountChecked(helperId, viewer.profile.id, {
+    // the helper and the account come from the withdrawal itself: Ops looked up that exact account
+    const w = await requestedWithdrawal(id);
+    if (!w) return { error: t("error.changed") };
+    const checked = await markAccountChecked(w.helperId, viewer.profile.id, {
       updatedAt: String(form.get("accountUpdatedAt") ?? ""),
       bankHolderName,
       reference: bankReference,
       identityConfirmed: form.get("identityConfirmed") === "on",
+      accountNumber: w.accountNumber,
     });
     if (checked === "changed") return { error: t("error.changed") };
     if (checked !== "ok") return { error: t(`opsWithdraw.checkError.${checked}`) };
@@ -604,13 +608,21 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
     if (r.deal.type === "errand") {
       const d = r.deal;
       const body = outcome === "release" ? "push.disputeReleasedBody" : "push.disputeRefundedBody";
-      await notify([d.customerId], { title: "push.disputeDecidedTitle", body, params: { title: d.title }, url: `/tasks/${d.id}`, tag: `task-${d.id}` }).catch(
-        () => undefined,
-      );
+      await notify([d.customerId], {
+        title: "push.disputeDecidedTitle",
+        body,
+        params: { title: d.title },
+        url: `/tasks/${d.id}`,
+        tag: `task-${d.id}`,
+      }).catch(() => undefined);
       if (d.helperId) {
-        await notify([d.helperId], { title: "push.disputeDecidedTitle", body, params: { title: d.title }, url: `/jobs/${d.id}`, tag: `job-${d.id}` }).catch(
-          () => undefined,
-        );
+        await notify([d.helperId], {
+          title: "push.disputeDecidedTitle",
+          body,
+          params: { title: d.title },
+          url: `/jobs/${d.id}`,
+          tag: `job-${d.id}`,
+        }).catch(() => undefined);
       }
     }
   } catch (e) {

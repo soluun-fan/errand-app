@@ -41,7 +41,9 @@ export default async function OpsWithdrawalsPage() {
               <Link href={`/ops/helpers/${w.helperId}`} className="underline">
                 {w.helperName}
               </Link>
-              {w.auto && <span className="ml-2 rounded-full bg-fill px-2 py-0.5 text-caption font-medium text-ink-2">{t("earnings.auto")}</span>}
+              {w.auto && (
+                <span className="ml-2 rounded-full bg-fill px-2 py-0.5 text-caption font-medium text-ink-2">{t("earnings.auto")}</span>
+              )}
             </h2>
             <span className="text-title-lg font-bold tabular-nums">{fmtMoney(w.amount)}</span>
           </div>
@@ -71,7 +73,12 @@ export default async function OpsWithdrawalsPage() {
             ))}
           </dl>
           <div className="flex flex-col gap-2">
-            <InlineAction action={decideWithdrawalAction} fields={{ id: w.id, sent: "0" }} label={t("opsWithdraw.failed")} className={`${btn.secondary} w-full`}>
+            <InlineAction
+              action={decideWithdrawalAction}
+              fields={{ id: w.id, sent: "0" }}
+              label={t("opsWithdraw.failed")}
+              className={`${btn.secondary} w-full`}
+            >
               <input name="note" maxLength={300} placeholder={t("opsWithdraw.notePh")} className={field} />
             </InlineAction>
             <ConfirmSheet
@@ -85,12 +92,13 @@ export default async function OpsWithdrawalsPage() {
             >
               {!w.accountChecked && (
                 <>
-                  <input type="hidden" name="helperId" value={w.helperId} />
                   <input type="hidden" name="accountUpdatedAt" value={w.accountUpdatedAt ?? ""} />
                   <label className={fieldLabel}>
                     {t("opsWithdraw.bankHolder")}
                     <input name="bankHolderName" required maxLength={80} className={field} autoComplete="off" />
-                    <span className="text-caption font-normal text-ink-2">{t("opsWithdraw.bankHolderHelp", { name: w.verifiedName ?? "—" })}</span>
+                    <span className="text-caption font-normal text-ink-2">
+                      {t("opsWithdraw.bankHolderHelp", { name: w.verifiedName ?? "—" })}
+                    </span>
                   </label>
                   {!w.verifiedName && (
                     <label className="flex min-h-11 items-start gap-2 text-small">
@@ -124,7 +132,12 @@ export default async function OpsWithdrawalsPage() {
               <p className="text-body">
                 {a.bank} · <span className="break-all tabular-nums">{a.accountNumber}</span> · {a.holderName}
               </p>
-              <InlineAction action={checkAccountAction} fields={{ userId: a.userId, accountUpdatedAt: a.updatedAt }} label={t("opsWithdraw.checkOk")} className={`${btn.secondary} w-full`}>
+              <InlineAction
+                action={checkAccountAction}
+                fields={{ userId: a.userId, accountUpdatedAt: a.updatedAt }}
+                label={t("opsWithdraw.checkOk")}
+                className={`${btn.secondary} w-full`}
+              >
                 <label className={fieldLabel}>
                   {t("opsWithdraw.bankHolder")}
                   <input name="bankHolderName" required maxLength={80} className={field} autoComplete="off" />

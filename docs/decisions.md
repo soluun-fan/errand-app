@@ -538,3 +538,10 @@ Owner: "allow the ops to decide on this stuff from their profile". Approving a h
 
 ## 2026-11-27 — Computers that can't locate themselves
 Owner's Mac answered Chrome "Position update is unavailable" dozens of times, even after the normal-accuracy retry. For helpers Ops allowed on a computer: a position counts for **12 hours** (`COMPUTER_POSITION_MS`; phones keep the 15-minute rule), and the readiness card offers **"Газрын зураг дээр байршлаа тэмдэглэх"** — drag the map so the centre pin sits where you work; saving is enabled only after the helper moves the map (its starting point is never saved as a guess). All location requests retry once with normal accuracy (`getCurrentPositionWithFallback`); the card logs the exact failure to the Ops error log.
+
+## 2026-11-30 — Money review fixes before launch
+A full review of the money paths found nothing that loses customer or helper money; these gaps were closed:
+- **First task free: one open at a time.** It was decided at posting, so every post before the first payment was free. Owner was offered "only the first paid task" or "one free task open at a time" and said "continue"; we went with the simpler one: a customer who has never paid gets the waiver only if no other free task of theirs is still open (`isFirstTask`). A cancelled free task frees it up again. Two posts in the same instant could both get it (bounded to one fee; not worth a DB lock).
+- **Bank check at first payout is tied to the withdrawal's own account.** Ops looked up account A (the withdrawal's destination) but the app could mark the helper's newer account B as checked. Now the helper and account come from the withdrawal row; a different current account → "changed". Ops marks that withdrawal failed (money returns to earnings) and the helper asks again.
+- **One top-up per task.** A second over-budget receipt after a paid top-up is refused (it replaced the paid one); the helper is told the customer pays the shop for anything more (`proof.secondTopUp`).
+- **Automatic payout requests** skip helpers who aren't approved, are suspended, or are test helpers — same as the withdraw button (`mayAutoWithdraw`).

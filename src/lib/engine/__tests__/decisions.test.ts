@@ -1,6 +1,17 @@
 /** Rules decided 2026-11-13 (docs/decisions.md): round trip, budget buffer, over-budget top-up. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, DEFAULT_DETAILS, MINUTE_MS, autoPickAt, dueCommand, ext, heldItemBudget, payable, quoteFee, type ErrandDeal } from "../index";
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_DETAILS,
+  MINUTE_MS,
+  autoPickAt,
+  dueCommand,
+  ext,
+  heldItemBudget,
+  payable,
+  quoteFee,
+  type ErrandDeal,
+} from "../index";
 import { T0, World, customer, helper, provider, system } from "./helpers";
 
 const c1 = customer("c1");
@@ -37,7 +48,11 @@ describe("round trip (Буцаж ирэх)", () => {
     // the minimum includes the trip (owner, 2026-11-17): 5,000 + 3 km × 1,500 + the way back 4 km × 1,500 (2026-11-26)
     const trip = { category: "deliver" as const, itemBudget: 0, details: { km: 4, roundTrip: true } };
     expect(() => w.post({ ...trip, fee: 15000 })).toThrow("Minimum fee is ₮15500");
-    expect((w.get(w.post({ ...trip, fee: 15500 })) as ErrandDeal).details).toMatchObject({ quotedFee: 15500, minFee: 15500, counterMax: 0 });
+    expect((w.get(w.post({ ...trip, fee: 15500 })) as ErrandDeal).details).toMatchObject({
+      quotedFee: 15500,
+      minFee: 15500,
+      counterMax: 0,
+    });
     // time and effort are only our estimate: a long, heavy job can still be posted at its minimum
     const long = { category: "shop" as const, itemBudget: 0, details: { minutes: 120, heavy: true } };
     const id = w.post({ ...long, fee: 7000 }); // below our 17,000 estimate is fine: their call
@@ -159,6 +174,18 @@ describe("receipt over budget → top-up", () => {
     w.do(id, { type: "confirm" }, c1);
     expect(w.bal(payable("h1"))).toBe(8100); // the fee only
     expect(w.bal(ext("c1"))).toBe(-60000 + 50000); // the item money back in full
+  });
+
+  it("a second over-budget receipt after a paid top-up is refused, so the paid one is never lost (money review 2026-11-30)", () => {
+    const w = new World();
+    const id = inProgress(w);
+    w.do(id, { type: "record_receipt", amount: 54500 }, h1);
+    w.do(id, { type: "confirm_topup", providerRef: "tu1", amount: 4500 }, provider);
+    w.reject(id, { type: "record_receipt", amount: 60000 }, h1, "ILLEGAL_TRANSITION");
+    const d = w.get(id) as ErrandDeal;
+    expect(d.topUp).toMatchObject({ status: "paid", providerRef: "tu1", amount: 4500 });
+    w.do(id, { type: "record_receipt", amount: 53000 }, h1); // within the topped-up budget: fine
+    expect((w.get(id) as ErrandDeal).topUp).toMatchObject({ status: "paid" });
   });
 
   it("after the customer paid the shop, no receipt can be repaid on top", () => {

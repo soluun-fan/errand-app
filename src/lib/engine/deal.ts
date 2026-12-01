@@ -1002,6 +1002,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       // 0 means the customer paid the shop themselves (customer_paid_shop): nothing may be repaid on top
       if (e.receiptAmount === 0) fail("ILLEGAL_TRANSITION", "The customer paid the shop; there is no receipt to repay");
       assertMoney(cmd.amount, "receipt amount");
+      // One top-up per task: a second over-budget receipt would replace the paid one and lose track of
+      // the money already held for it (money review 2026-11-30). Beyond that, the customer pays the shop.
+      if (e.payMode !== "direct" && e.topUp?.status === "paid" && cmd.amount > e.itemBudget) {
+        fail("ILLEGAL_TRANSITION", "A top-up was already paid; the customer pays the shop for anything more");
+      }
       e.receiptAmount = cmd.amount;
       tx.ev("receipt_recorded", { amount: cmd.amount });
       if (e.payMode === "direct") {
@@ -1054,7 +1059,8 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       requireStatus(e, "lapse a top-up for", "in_progress");
       const topUp = e.topUp;
       if (topUp === null || topUp.status !== "pending") fail("ILLEGAL_TRANSITION", "No top-up is waiting for an answer");
-      if (ctx.now < (topUp as NonNullable<ErrandDeal["topUp"]>).at + ruleOf(e, "topUpWaitMinutes") * MINUTE_MS) fail("ILLEGAL_TRANSITION", "The customer still has time to answer");
+      if (ctx.now < (topUp as NonNullable<ErrandDeal["topUp"]>).at + ruleOf(e, "topUpWaitMinutes") * MINUTE_MS)
+        fail("ILLEGAL_TRANSITION", "The customer still has time to answer");
       e.topUp = { ...(topUp as NonNullable<ErrandDeal["topUp"]>), status: "declined" };
       e.receiptAmount = null;
       tx.ev("topup_lapsed");

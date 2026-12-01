@@ -187,7 +187,8 @@ export const en = {
   verify: {
     title: "Verify your ID",
     link: "Verify ID",
-    intro: "Before you book work inside your home or with a person — repairs, assembly, plumbing, electrical, cleaning, care, escorting — we check your ID. It keeps both the helper and you safe. The ID photos are deleted 30 days after the check.",
+    intro:
+      "Before you book work inside your home or with a person — repairs, assembly, plumbing, electrical, cleaning, care, escorting — we check your ID. It keeps both the helper and you safe. The ID photos are deleted 30 days after the check.",
     neededToPost: "A helper comes into your home for this job, so please verify your ID first: Profile → Verify ID.",
     neededNote: "Please verify your ID before booking this job.",
     verified: "Your ID has been checked.",
@@ -295,7 +296,8 @@ export const en = {
     howOps: "Our team decided and paid it · {time}",
     toEarnings: "See Earnings",
     disputedTitle: "The customer reported a problem",
-    disputedBody: "Our team will hear both sides and decide. Until then {amount} goes to nobody. You can add an explanation or photos in the chat.",
+    disputedBody:
+      "Our team will hear both sides and decide. Until then {amount} goes to nobody. You can add an explanation or photos in the chat.",
   },
   status: {
     awaiting_payment: "Waiting for payment",
@@ -508,7 +510,8 @@ export const en = {
     emptyWorkTitle: "Helpers' finished work will appear here",
     emptyWorkBody: "When a job is done and the customer agrees, a real photo of that job is added here. We never use sample photos.",
     emptyReviewsTitle: "Customer reviews will appear here",
-    emptyReviewsBody: "After every job both sides rate each other. 4–5 star reviews with a written note are shown here — never edited or hand-picked.",
+    emptyReviewsBody:
+      "After every job both sides rate each other. 4–5 star reviews with a written note are shown here — never edited or hand-picked.",
     emptyHelpersTitle: "Helpers will appear here",
     emptyHelpersBody: "People who sign up as helpers appear here, with their ratings and finished work, so you can choose.",
     closed: "Your account was closed. Thank you for using {app}.",
@@ -814,7 +817,7 @@ export const en = {
     discardDraft: "Start over",
     reason: {
       overMax: "A job (price + shopping) can be at most {amount} for now.",
-      overItems: "The helper pays for the items first, so at most {amount}. For more, choose \"I pay the shop myself\".",
+      overItems: 'The helper pays for the items first, so at most {amount}. For more, choose "I pay the shop myself".',
       pin: "The map pin must be in Mongolia. Move the map and try again.",
       far: "The pickup and drop-off are too far apart (over 100 km). Check both pins.",
       title: "Add a short title",
@@ -902,7 +905,8 @@ export const en = {
     cancelFreeBody: "Nothing has started. You get the full {amount} back.",
     cancelFeeTitle: "Cancel now?",
     cancelFeeBody: "{fee} goes to {helper} for their time. {refund} is refunded to you.",
-    cancelFeeKeptBody: "{fee} goes to {helper} for their time. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
+    cancelFeeKeptBody:
+      "{fee} goes to {helper} for their time. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
     cancelUnpaidBody: "Nothing has been charged, so nothing to refund.",
     discard: "Discard task",
     keep: "Keep the task",
@@ -1361,7 +1365,8 @@ export const en = {
     itemsLabel: "Items to buy",
     noItems: "No purchase needed",
     itemsUpTo: "Up to {amount}",
-    itemsHow: "You pay for the items first. The customer's money is held by us; after they confirm you get the receipt amount back with your fee.",
+    itemsHow:
+      "You pay for the items first. The customer's money is held by us; after they confirm you get the receipt amount back with your fee.",
     customerPaysShop: "The customer pays the shop",
     customerPaysShopHow: "You pay nothing. At the till, send the shop's QR code in the chat.",
     nowFor: "Now · about {dur}",
@@ -1412,6 +1417,7 @@ export const en = {
     handoverSub: "Show the finished job or the items at the door.",
     amount: "Receipt total",
     amountNeeded: "Enter the receipt total first",
+    secondTopUp: "A top-up was already paid. Anything over {amount} the customer pays the shop directly — send the shop’s QR in chat.",
     take: "Take photo",
     takeOrVideo: "Photo or video",
     uploading: "Uploading…",
@@ -1472,8 +1478,10 @@ export const en = {
     unread: "{n} new",
     withHelper: "Your helper",
     withCustomer: "Customer",
-    safety: "Keep contact and payment inside {app}. Phone numbers and links are hidden. Money paid outside the app isn't protected, and both accounts can be suspended.",
-    payOutsideSent: "Reminder: pay and get paid only through {app}. Money paid outside the app isn't protected, and both accounts can be suspended.",
+    safety:
+      "Keep contact and payment inside {app}. Phone numbers and links are hidden. Money paid outside the app isn't protected, and both accounts can be suspended.",
+    payOutsideSent:
+      "Reminder: pay and get paid only through {app}. Money paid outside the app isn't protected, and both accounts can be suspended.",
     payOutsideWarn: "Never pay outside the app — no transfers, no cash. If you were asked to, report it below.",
     payOutsideWarnBefore: "Never pay outside the app — no transfers, no cash. You don't have to choose someone who asks.",
     placeholder: "Write a message…",
@@ -1524,7 +1532,8 @@ export const en = {
   },
   kyc: {
     approvedNotActive: "Your ID has been checked, but you can't take jobs right now.",
-    approvedButAdmin: "You're signed in with an Ops (admin) account. Ops accounts don't take jobs — sign in with a separate phone number to work as a helper.",
+    approvedButAdmin:
+      "You're signed in with an Ops (admin) account. Ops accounts don't take jobs — sign in with a separate phone number to work as a helper.",
     approvedAskOps: "Contact our team through Help — we'll check it and turn it on.",
     agreement: "I accept the",
     agreementLink: "Helper service agreement",
@@ -1566,7 +1575,8 @@ export const en = {
       files: "Add all three documents.",
       categories: "Choose at least one kind of task.",
       bank: "Choose your bank.",
-      account: "Check the account number or IBAN. An ordinary number is digits only (e.g. 5000123456); an IBAN is 20 characters starting with MN.",
+      account:
+        "Check the account number or IBAN. An ordinary number is digits only (e.g. 5000123456); an IBAN is 20 characters starting with MN.",
       accountBank: "This IBAN belongs to a different bank — choose the right bank.",
       holder: "The account must be in the same name as your ID.",
       consent: "Please agree to the document check.",
@@ -1602,13 +1612,15 @@ export const en = {
     computerOn: "Allow computer",
     computerOff: "Computer ✓ (turn off)",
     revokeTitle: "Switch off {name}'s helper access?",
-    revokeBody: "They stop taking jobs and become a customer again. They can apply properly later with an ID check. Not possible while they have a job in progress.",
+    revokeBody:
+      "They stop taking jobs and become a customer again. They can apply properly later with an ID check. Not possible while they have a job in progress.",
     purposeHelper: "Helper",
     purposeIdentity: "Customer ID",
-    approveIdentityBody: "Approve {name}'s ID? They become \"ID checked\" only — not a helper.",
+    approveIdentityBody: 'Approve {name}\'s ID? They become "ID checked" only — not a helper.',
     reopen: "Send back for re-check",
     reopenTitle: "Undo {name}'s approval?",
-    reopenBody: "Their checked name and verified status are cleared and they stop taking jobs. They submit their ID and bank account again and you check them. No withdrawals until the bank account is checked again.",
+    reopenBody:
+      "Their checked name and verified status are cleared and they stop taking jobs. They submit their ID and bank account again and you check them. No withdrawals until the bank account is checked again.",
     reopenBusy: "This person has a job in progress. Try again when it's finished.",
     recentApproved: "Recently approved",
     approvedOn: "Approved {when}",
@@ -1674,7 +1686,8 @@ export const en = {
     tooManyReports: "You've sent several reports in the last hour. Our team will look at them; in an emergency call 102.",
     postingPausedTitle: "New tasks are paused",
     postingPaused: "New tasks are paused for a short safety check. Your current tasks continue as normal.",
-    accountPaused: "Your account is paused after a safety review, so you can't post new tasks for now. Your current tasks continue. Questions? Contact us from Help.",
+    accountPaused:
+      "Your account is paused after a safety review, so you can't post new tasks for now. Your current tasks continue. Questions? Contact us from Help.",
     myTasks: "My tasks",
     tooManyOpen: "You can have at most {n} active tasks at a time. Finish or cancel one first.",
     capDeal: "During the test period one task can be at most {amount}.",
@@ -1788,7 +1801,8 @@ export const en = {
     noteNeeded: "Write what you did (a short note).",
     pause: "Pause {name}",
     pauseTitle: "Pause {name}'s account",
-    pauseBody: "A paused helper gets no new jobs; a paused customer can't post. Tasks already running finish as normal. Use it for serious cases, e.g. both sides paid outside the app.",
+    pauseBody:
+      "A paused helper gets no new jobs; a paused customer can't post. Tasks already running finish as normal. Use it for serious cases, e.g. both sides paid outside the app.",
     pauseDays: "For how long",
     days: "{n} days",
     pauseReason: "Reason (kept in the audit log)",
@@ -1938,9 +1952,11 @@ export const en = {
     trigger: "Have the customer pay the shop",
     title: "Let the customer pay the shop?",
     body: "The customer is notified. In the chat, take a photo of the shop's QR code at the till and send it. Take the items once they have paid by phone.",
-    bodyBudget: "You pay nothing: the customer pays the till's QR by phone. The item money goes back to them in full; you keep your fee. In the chat, take a photo of the shop's QR code and send it.",
+    bodyBudget:
+      "You pay nothing: the customer pays the till's QR by phone. The item money goes back to them in full; you keep your fee. In the chat, take a photo of the shop's QR code and send it.",
     confirm: "Yes, open the chat",
-    customerNote: "If the helper sends a shop's QR code: in your bank app, check the receiver is the SHOP (e.g. \"... LLC\") before paying. If a person's name shows, don't pay — tap \"Report a problem\".",
+    customerNote:
+      'If the helper sends a shop\'s QR code: in your bank app, check the receiver is the SHOP (e.g. "... LLC") before paying. If a person\'s name shows, don\'t pay — tap "Report a problem".',
   },
   opsDisputes: {
     title: "Disputes",
@@ -2560,8 +2576,10 @@ export const en = {
   },
   opsWithdraw: {
     firstPayout: "First payout — check the account now",
-    firstPayoutHelp: "Start the transfer in your bank app and, before confirming, look at the account holder's name it shows. Name on the ID: {name}. If it doesn't match, cancel the transfer and mark this failed.",
-    bankHolderHelp: "Type the name exactly as the bank app showed it before the transfer (any order, initials or Latin are fine). ID: {name}.",
+    firstPayoutHelp:
+      "Start the transfer in your bank app and, before confirming, look at the account holder's name it shows. Name on the ID: {name}. If it doesn't match, cancel the transfer and mark this failed.",
+    bankHolderHelp:
+      "Type the name exactly as the bank app showed it before the transfer (any order, initials or Latin are fine). ID: {name}.",
     title: "Withdrawals",
     help: "Automatic bank transfers are not connected. Check the destination owner in the bank, send from the business account with the PAYOUT reference, then record the bank's completed transaction reference. This screen does not send money or verify settlement automatically. Mark Failed only when the bank confirms the transfer did not complete and will not settle; keep pending or uncertain transfers in this queue.",
     none: "Nothing to send.",
@@ -2683,10 +2701,13 @@ export const en = {
     pinGo: "Mark your location on the map",
     pinSave: "I work from here",
     notifNoKey: "Notifications aren't set up on this site (a server setting). Please tell our team — it's not your browser.",
-    notifFailed: "Couldn't turn on notifications. Try again. If it still fails: padlock next to the address → Notifications → Allow, then reload.",
+    notifFailed:
+      "Couldn't turn on notifications. Try again. If it still fails: padlock next to the address → Notifications → Allow, then reload.",
     geoFailed: "Your phone couldn't find its location. Check GPS/location is on and try again.",
-    geoFailedComputer: "This computer couldn't find its location. Mac: System Settings → Privacy & Security → Location Services → turn on your browser (Chrome/Edge). Windows: Settings → Privacy & security → Location → on. Then try again. Or mark where you work with «Mark your location on the map» below.",
-    notifUnsupported: "This browser, or a private/incognito window, can't show notifications. In a normal window use Chrome (Android) or Safari (iPhone) on a phone, Chrome or Edge on a computer.",
+    geoFailedComputer:
+      "This computer couldn't find its location. Mac: System Settings → Privacy & Security → Location Services → turn on your browser (Chrome/Edge). Windows: Settings → Privacy & security → Location → on. Then try again. Or mark where you work with «Mark your location on the map» below.",
+    notifUnsupported:
+      "This browser, or a private/incognito window, can't show notifications. In a normal window use Chrome (Android) or Safari (iPhone) on a phone, Chrome or Edge on a computer.",
     notifAfterInstall: "Add {app} to your Home Screen first (step above); then you can turn notifications on.",
     location: "Turn on location",
     geoBody: "Needed to get nearby jobs and to show the customer you are on the way. Shared only while you work.",
@@ -2768,7 +2789,11 @@ export const en = {
     title: "Help & contact",
     channels: "How people reach us",
     channelsHelp: "Shown on Help & contact. Leave any field empty to hide it.",
-    f: { phone: "Phone", email: "Email", facebook: "Facebook page or m.me link (https)", hours: "Hours (e.g. Every day 09:00–21:00)",
+    f: {
+      phone: "Phone",
+      email: "Email",
+      facebook: "Facebook page or m.me link (https)",
+      hours: "Hours (e.g. Every day 09:00–21:00)",
       company_name: "Company name (as registered)",
       company_reg_no: "Registration number",
       company_address: "Address",
