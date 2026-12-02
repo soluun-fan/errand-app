@@ -10,6 +10,7 @@ import { OfferCard, type OfferPerson } from "@/components/offer-card";
 import { PriceChangeCard } from "@/components/price-change-card";
 import { ContactShare } from "@/components/contact-share";
 import { ProofGallery } from "@/components/proof-gallery";
+import { EvidenceUploader } from "@/components/evidence-uploader";
 import { ConfirmSheet } from "@/components/sheet";
 import { StatusBadge } from "@/components/status-badge";
 import { StepTracker } from "@/components/step-tracker";
@@ -499,6 +500,19 @@ export function DealView(p: DealViewProps) {
         <section className="flex flex-col gap-2">
           <h2 className="font-bold">{t("proof.title")}</h2>
           <ProofGallery proofs={p.proofs} t={t} />
+        </section>
+      )}
+
+      {/* a dispute (2026-12-02): the customer adds photos; the helper's reply shows once sent */}
+      {isCustomer && deal.status === "disputed" && (
+        <section className="flex flex-col gap-2">
+          {deal.dispute?.reply && (
+            <div className="text-body">
+              <p className="text-ink-2">{t("opsDisputes.replyLabel")}</p>
+              <p className="whitespace-pre-line rounded-input bg-fill p-3">{deal.dispute.reply}</p>
+            </div>
+          )}
+          <EvidenceUploader dealId={deal.id} />
         </section>
       )}
 

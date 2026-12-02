@@ -36,7 +36,8 @@ export interface DispatchStatus {
  * - "Choose for me" due → pick the best-ranked applicant (as the system)
  * - otherwise send the next wave if it is due and the applicant list isn't full;
  *   an empty wave widens straight away
- * Duplicate offers are impossible (primary key); a race can at worst send a wave early.
+ * Duplicate offers are impossible (primary key), and each wave is claimed once (claim_dispatch_wave), so
+ * parallel runs never send a wave twice or push a helper twice.
  */
 export async function runDispatch(dealId: string, now = Date.now()): Promise<DispatchStatus | null> {
   const db = createAdminClient();
@@ -129,10 +130,24 @@ export async function runDispatch(dealId: string, now = Date.now()): Promise<Dis
     const candidates = rows.map(toCandidate).map((c) => (lower.has(c.helperId) ? { ...c, penalty: MARK_RANK_PENALTY } : c));
     const picks = pickWave(candidates, due, new Set((offered ?? []).map((o) => o.helper_id as string)), waves, rankProfile(deal));
 
+    // Claim the wave first (compare-and-set on the wave we read): a parallel run that got there first
+    // wins, and this one stops without sending anything (2026-12-02).
+    const { data: won, error: claimError } = await db.rpc("claim_dispatch_wave", {
+      p_deal_id: dealId,
+      p_expected_wave: wave,
+      p_next_wave: due,
+      p_started_at: new Date(now).toISOString(),
+      p_added: picks.length,
+    });
+    if (claimError) throw new Error(claimError.message);
+    if (!won) break;
+    wave = due;
+    startedAt = now;
+    notified += picks.length;
     // Notified helpers may apply until the task closes; the wave timer only paces the widening.
     const expires = deal.matchBy ?? now + 30 * 60_000;
     if (picks.length) {
-      await db
+      const { data: fresh } = await db
         .from("dispatch_offers")
         .upsert(
           picks.map((p) => ({
@@ -146,20 +161,10 @@ export async function runDispatch(dealId: string, now = Date.now()): Promise<Dis
           })),
           { onConflict: "deal_id,helper_id", ignoreDuplicates: true },
         )
-        .throwOnError();
-    }
-    wave = due;
-    startedAt = now;
-    notified += picks.length;
-    await db
-      .from("dispatch_state")
-      .upsert({ deal_id: dealId, wave, wave_started_at: new Date(now).toISOString(), notified })
-      .throwOnError();
-    if (picks.length) {
-      await notifyHelpers(
-        deal,
-        picks.map((p) => p.helperId),
-      );
+        .select("helper_id")
+        .throwOnError(); // only newly inserted rows come back → each helper is pushed once
+      const newly = (fresh ?? []).map((r) => r.helper_id as string);
+      if (newly.length) await notifyHelpers(deal, newly);
       break; // give this wave its time before widening
     }
   }

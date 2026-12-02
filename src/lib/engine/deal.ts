@@ -229,6 +229,47 @@ function release(tx: Tx<Deal>, how: "confirmed" | "auto" | "ops"): void {
   d.status = "released";
 }
 
+/**
+ * Ops' middle ground in a dispute (2026-12-02): `refund` of the helper's fee goes back to the customer,
+ * the rest of the fee and the items they bought go to the helper, unspent budget back, our fee kept.
+ * Returns the refund. Only for errands where the whole price was paid to us.
+ */
+function releaseSplit(tx: Tx<Deal>, refund: number | undefined): number {
+  const d = tx.d;
+  if (d.type !== "errand" || d.payMode === "direct") fail("INVALID_INPUT", "A split needs an errand paid in full to us");
+  const e = d as ErrandDeal;
+  if (e.helperId === null) fail("INVARIANT_BROKEN", `Errand ${e.id} has no helper to release to`);
+  const s = errandSplit({
+    fee: e.fee,
+    itemBudget: e.itemBudget,
+    receipt: e.receiptAmount,
+    serviceFee: e.serviceFee,
+    commissionBps: e.commissionBps,
+  });
+  if (s.held !== e.heldAmount) fail("INVARIANT_BROKEN", `Errand ${e.id}: split total ${s.held} != held ${e.heldAmount}`);
+  // strictly between nothing and everything: those are "release" and "refund"
+  if (typeof refund !== "number" || !Number.isSafeInteger(refund) || refund <= 0 || refund >= s.helperFeeNet)
+    fail("INVALID_INPUT", `A split refund must be between 1 and ${s.helperFeeNet - 1}`);
+  const back = refund as number;
+  const helper = payable(e.payeeOrgId ?? (e.helperId as string));
+  tx.fromHold("release_fee", s.helperFeeNet - back, helper);
+  tx.fromHold("item_reimburse", s.spent, helper);
+  tx.fromHold("refund", back, ext(e.customerId));
+  tx.fromHold("budget_refund", s.refund, ext(e.customerId));
+  tx.fromHold("platform_fee", s.platform, "platform");
+  tx.ev("released", { how: "ops_split", helperNet: s.helperNet - back, refund: s.refund + back, platform: s.platform });
+  if (e.heldAmount !== 0) fail("INVARIANT_BROKEN", `Deal ${e.id} still holds ${e.heldAmount} after a split`);
+  e.status = "released";
+  return back;
+}
+
+/** Until when the helper may answer a dispute before Ops may refund or split; null = no wait (older tasks, answered). */
+export function disputeReplyUntil(e: ErrandDeal): number | null {
+  if (e.dispute === null || e.dispute.reply) return null;
+  const hours = ruleOf(e, "disputeReplyHours");
+  return hours > 0 ? e.dispute.at + hours * HOUR_MS : null;
+}
+
 /* ---------- creation ---------- */
 
 export interface NewErrandInput {
@@ -364,6 +405,8 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
     maxCustomerDelayMinutes: cfg.maxCustomerDelayMinutes,
     keepFeeOnCancel: 1,
     topUpWaitMinutes: cfg.topUpWaitMinutes,
+    cancelFeeEnRouteMinutes: cfg.cancelFeeEnRouteMinutes,
+    disputeReplyHours: cfg.disputeReplyHours,
   };
   const freeFirst = input.firstTask === true && cfg.firstTaskFree;
   if (freeFirst) details.freeFirst = true; // shown in the money breakdown
@@ -465,9 +508,19 @@ export function cancelSplit(e: ErrandDeal, now: number): { helperFee: number; ke
   if (e.payMode === "direct") return { helperFee: 0, kept: e.heldAmount, refund: 0 }; // fee-only: our fee is kept
   // the helper is late, or asked for more time: free for the customer
   if (helperLate(e, now) || (e.arriveExtendMinutes ?? 0) > 0) return all;
-  const helperFee = Math.min(e.cancelFee, e.heldAmount);
+  // the trip fee only once the helper is on the way (2026-12-02, owner) — and has been for a few minutes,
+  // so tapping "on my way" straight after payment doesn't lock it in. Older tasks keep the old rule. Our
+  // service fee is still kept once paid (2026-11-27): the payment was processed either way.
+  const helperFee = helperOnTheWay(e, now) ? Math.min(e.cancelFee, e.heldAmount) : 0;
   const kept = ruleOf(e, "keepFeeOnCancel") === 1 ? Math.min(e.serviceFee, e.heldAmount - helperFee) : 0;
   return { helperFee, kept, refund: e.heldAmount - helperFee - kept };
+}
+
+/** Whether a customer's cancel now owes the helper the trip (see cancelSplit). Older tasks: always. */
+export function helperOnTheWay(e: ErrandDeal, now: number): boolean {
+  const minutes = e.details.rules?.cancelFeeEnRouteMinutes;
+  if (typeof minutes !== "number" || !Number.isFinite(minutes)) return true;
+  return e.enRouteAt != null && now - e.enRouteAt >= minutes * MINUTE_MS;
 }
 
 export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
@@ -489,6 +542,8 @@ export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
     travelMinPerKm: DEFAULT_CONFIG.travelMinPerKm,
     maxCustomerDelayMinutes: DEFAULT_CONFIG.maxCustomerDelayMinutes,
     keepFeeOnCancel: 0, // only tasks posted with the rule keep the fee
+    cancelFeeEnRouteMinutes: 0, // older tasks: see helperOnTheWay
+    disputeReplyHours: 0, // older tasks: Ops may decide at once
     topUpWaitMinutes: DEFAULT_CONFIG.topUpWaitMinutes,
   };
   return fallback[key];
@@ -972,8 +1027,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
           } else if (d.status === "matched") {
             const helperId = d.helperId as string;
             const { helperFee: fee, kept } = cancelSplit(d, ctx.now);
-            tx.fromHold("cancel_fee", fee, payable(d.payeeOrgId ?? helperId));
-            tx.ev("cancel_fee_paid", d.payeeOrgId ? { amount: fee, helperId, orgId: d.payeeOrgId } : { amount: fee, helperId });
+            // no trip fee before the helper is (long enough) on the way: nothing to log for them (2026-12-02)
+            if (fee > 0) {
+              tx.fromHold("cancel_fee", fee, payable(d.payeeOrgId ?? helperId));
+              tx.ev("cancel_fee_paid", d.payeeOrgId ? { amount: fee, helperId, orgId: d.payeeOrgId } : { amount: fee, helperId });
+            }
             if (kept > 0) {
               // our service fee stays: the payment was processed (2026-11-27, owner's choice)
               tx.fromHold("platform_fee", kept, "platform");
@@ -1359,16 +1417,52 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       requireStatus(d, "resolve", "disputed");
       const dispute = d.dispute;
       if (dispute === null) fail("INVARIANT_BROKEN", `Disputed deal ${d.id} has no dispute record`);
+      // the helper gets their say first (2026-12-02): taking money from them waits for their reply or the
+      // window; paying them never waits. A safety or fraud case (`urgent`, owner 2026-12-02) doesn't wait either.
+      // `skipped`: the window was really open and Ops decided anyway, so the record never says "urgent" for nothing
+      let skipped = false;
+      if (cmd.outcome !== "release" && d.type === "errand") {
+        const until = disputeReplyUntil(d);
+        if (until !== null && ctx.now < until) {
+          if (cmd.urgent !== true) fail("ILLEGAL_TRANSITION", "The helper can still reply to this dispute");
+          skipped = true;
+        }
+      }
+      let refundAmount: number | null = null;
       if (cmd.outcome === "release") {
         release(tx, "ops");
       } else if (cmd.outcome === "refund") {
         refundAll(tx, "ops_decision");
         d.status = "refunded";
+      } else if (cmd.outcome === "split") {
+        refundAmount = releaseSplit(tx, cmd.refund);
       } else {
-        fail("INVALID_INPUT", "Outcome must be release or refund");
+        fail("INVALID_INPUT", "Outcome must be release, refund or split");
       }
-      Object.assign(dispute as object, { outcome: cmd.outcome, decidedBy: u.id, decidedAt: ctx.now });
-      tx.ev("dispute_resolved", { outcome: cmd.outcome });
+      Object.assign(
+        dispute as object,
+        { outcome: cmd.outcome, decidedBy: u.id, decidedAt: ctx.now },
+        refundAmount === null ? {} : { refundAmount },
+      );
+      tx.ev("dispute_resolved", {
+        outcome: cmd.outcome,
+        ...(refundAmount === null ? {} : { refund: refundAmount }),
+        ...(skipped ? { urgent: 1 } : {}),
+      });
+      break;
+    }
+
+    case "dispute_reply": {
+      const e = asErrand(d, "answer a dispute on");
+      requireAssignedHelper(ctx, e);
+      requireStatus(e, "answer a dispute on", "disputed");
+      const dispute = e.dispute;
+      if (dispute === null) fail("INVARIANT_BROKEN", `Disputed deal ${e.id} has no dispute record`);
+      if (dispute?.reply) fail("ILLEGAL_TRANSITION", "Already answered");
+      const note = (cmd.note ?? "").trim();
+      if (note.length < 5 || note.length > 1000) fail("INVALID_INPUT", "The reply must be 5–1000 characters");
+      Object.assign(dispute as object, { reply: note, replyAt: ctx.now });
+      tx.ev("dispute_replied", { helperId: e.helperId as string });
       break;
     }
 

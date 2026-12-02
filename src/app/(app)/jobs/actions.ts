@@ -373,6 +373,31 @@ export async function jobAction(_prev: ActionResult, form: FormData): Promise<Ac
     redirect(`/chat/${d.id}`);
   }
 
+  // the helper's side of a dispute (2026-12-02): once, before our team decides
+  if (intent === "dispute_reply") {
+    const note = maskContacts(
+      String(form.get("note") ?? "")
+        .trim()
+        .slice(0, 1000),
+    ).text;
+    if (note.length < 5) return { error: t("disputeReply.tooShort") };
+    try {
+      await runCommand(db, dealId, { type: "dispute_reply", note }, viewer.actor);
+    } catch (e) {
+      if (isDealConflict(e) || e instanceof EngineError) return { error: t("error.changed") };
+      throw e;
+    }
+    await notify(await adminIds(), {
+      title: "push.disputeOpsTitle",
+      body: "push.disputeRepliedOpsBody",
+      params: { name: viewer.profile.name || "—" },
+      url: "/ops/disputes",
+      tag: `dispute-${dealId}`,
+    }).catch(() => undefined);
+    refresh();
+    return { done: true };
+  }
+
   try {
     // helpers rate the customer after a finished job (2026-11-22); kept apart from helper ratings
     if (intent === "rate_customer") {

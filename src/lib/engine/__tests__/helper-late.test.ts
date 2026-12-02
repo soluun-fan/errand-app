@@ -62,7 +62,7 @@ describe("a paid helper who doesn't come", () => {
   });
 
   it("the customer cancels free once the helper is late: no cancellation fee for the helper", () => {
-    const d = paid();
+    const d = apply(paid(), { type: "on_my_way" }, { now: at(3), actor: helper }).deal as ErrandDeal;
     const onTime = apply(d, { type: "cancel" }, { now: at(20), actor: customer });
     expect(onTime.ledger.some((l) => l.kind === "cancel_fee")).toBe(true);
     const late = apply(d, { type: "cancel" }, { now: at(50), actor: customer });

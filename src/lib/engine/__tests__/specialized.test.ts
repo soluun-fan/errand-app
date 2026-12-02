@@ -12,43 +12,59 @@ const finish = (w: World, id: string, h = worker()) => {
 };
 
 describe("specialized work", () => {
-  it.each(["plumbing", "electrical", "cleaning", "childcare", "eldercare"] as const)("self-selected %s does not qualify a helper", (category) => {
-    const w = new World();
-    const id = w.post({ category });
-    w.reject(id, { type: "apply", note: "" }, helper(), "FORBIDDEN");
-    offer(w, id, worker(category));
-    expect((w.get(id) as ErrandDeal).offers[0].orgId).toBe("org1");
-  });
+  it.each(["plumbing", "electrical", "cleaning", "childcare", "eldercare"] as const)(
+    "self-selected %s does not qualify a helper",
+    (category) => {
+      const w = new World();
+      const id = w.post({ category });
+      w.reject(id, { type: "apply", note: "" }, helper(), "FORBIDDEN");
+      offer(w, id, worker(category));
+      expect((w.get(id) as ErrandDeal).offers[0].orgId).toBe("org1");
+    },
+  );
 
-  it.each(["confirmed", "auto", "ops"] as const)("%s release pays the company its fee and materials, with unused budget refunded", (how) => {
-    const w = new World();
-    const id = w.post({ category: "plumbing", itemBudget: 20_000 });
-    offer(w, id); choose(w, id); w.pay(id);
-    w.do(id, { type: "start" }, worker());
-    w.do(id, { type: "record_receipt", amount: 12_000 }, worker());
-    w.do(id, { type: "record_handover" }, worker());
-    w.do(id, { type: "finish" }, worker());
-    expect((w.get(id) as ErrandDeal).checkHours).toBe(72);
-    if (how === "confirmed") w.do(id, { type: "confirm" }, customer());
-    if (how === "auto") { w.advance(73); w.tick(); }
-    if (how === "ops") {
-      w.do(id, { type: "dispute", reason: "quality", note: "Still leaking" }, customer());
-      w.do(id, { type: "resolve", outcome: "release" }, admin());
-    }
-    expect(w.get(id).status).toBe("released");
-    expect(w.bal("payable:org1")).toBe(21_000);
-    expect(w.bal("payable:h1")).toBe(0);
-    expect(w.ledger.find((e) => e.kind === "budget_refund")?.amount).toBe(8_000);
-    w.check();
-  });
+  it.each(["confirmed", "auto", "ops"] as const)(
+    "%s release pays the company its fee and materials, with unused budget refunded",
+    (how) => {
+      const w = new World();
+      const id = w.post({ category: "plumbing", itemBudget: 20_000 });
+      offer(w, id);
+      choose(w, id);
+      w.pay(id);
+      w.do(id, { type: "start" }, worker());
+      w.do(id, { type: "record_receipt", amount: 12_000 }, worker());
+      w.do(id, { type: "record_handover" }, worker());
+      w.do(id, { type: "finish" }, worker());
+      expect((w.get(id) as ErrandDeal).checkHours).toBe(72);
+      if (how === "confirmed") w.do(id, { type: "confirm" }, customer());
+      if (how === "auto") {
+        w.advance(73);
+        w.tick();
+      }
+      if (how === "ops") {
+        w.do(id, { type: "dispute", reason: "quality", note: "Still leaking" }, customer());
+        w.do(id, { type: "resolve", outcome: "release" }, admin());
+      }
+      expect(w.get(id).status).toBe("released");
+      expect(w.bal("payable:org1")).toBe(21_000);
+      expect(w.bal("payable:h1")).toBe(0);
+      expect(w.ledger.find((e) => e.kind === "budget_refund")?.amount).toBe(8_000);
+      w.check();
+    },
+  );
 
   it("pays the company cancellation fees and clears the payee when an unpaid match lapses", () => {
     const w = new World();
     const id = w.post({ category: "cleaning" });
-    offer(w, id, worker("cleaning")); choose(w, id);
-    w.advance(11 / 60); w.tick();
+    offer(w, id, worker("cleaning"));
+    choose(w, id);
+    w.advance(11 / 60);
+    w.tick();
     expect((w.get(id) as ErrandDeal).payeeOrgId).toBeNull();
-    choose(w, id); w.pay(id);
+    choose(w, id);
+    w.pay(id);
+    w.do(id, { type: "on_my_way" }, worker("cleaning"));
+    w.advance(10 / 60);
     w.do(id, { type: "cancel" }, customer());
     expect(w.bal("payable:org1")).toBe(w.cfg.cancelFee);
     expect(w.bal("payable:h1")).toBe(0);
@@ -58,7 +74,10 @@ describe("specialized work", () => {
     const w = new World();
     const h = worker("electrical", null);
     const id = w.post({ category: "electrical" });
-    offer(w, id, h); choose(w, id); w.pay(id); finish(w, id, h);
+    offer(w, id, h);
+    choose(w, id);
+    w.pay(id);
+    finish(w, id, h);
     w.do(id, { type: "confirm" }, customer());
     expect(w.bal("payable:h1")).toBe(9_000);
     expect((w.get(id) as ErrandDeal).payeeOrgId).toBeNull();
@@ -67,9 +86,15 @@ describe("specialized work", () => {
   it("counter acceptance preserves the offer's company and rejects a revoked route", () => {
     const w = new World();
     const id = w.post({ category: "plumbing" });
-    offer(w, id); w.do(id, { type: "counter", helperId: "h1", price: 12_000 }, customer());
+    offer(w, id);
+    w.do(id, { type: "counter", helperId: "h1", price: 12_000 }, customer());
     w.reject(id, { type: "accept_counter" }, worker("plumbing", "org2"), "FORBIDDEN");
-    const both = helper("h1", { qualified: [{ category: "plumbing", orgId: "org2" }, { category: "plumbing", orgId: "org1" }] });
+    const both = helper("h1", {
+      qualified: [
+        { category: "plumbing", orgId: "org2" },
+        { category: "plumbing", orgId: "org1" },
+      ],
+    });
     w.do(id, { type: "accept_counter" }, both);
     expect((w.get(id) as ErrandDeal).payeeOrgId).toBe("org1");
   });

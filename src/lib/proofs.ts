@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * short-lived signed read URLs. Fingerprints flag reused pictures — hints only, Ops decides.
  */
 export const PROOF_BUCKET = "proofs";
-export type ProofKind = "receipt" | "handover" | "start" | "progress";
+export type ProofKind = "receipt" | "handover" | "start" | "progress" | "evidence";
 /** Progress photos per task (a cap against flooding the customer). */
 export const MAX_PROGRESS_PROOFS = 20;
 export const PROOF_MIME = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"] as const;
@@ -69,7 +69,13 @@ export async function recordProof(p: ProofInput): Promise<string[]> {
   }
   if (p.dhash && !flags.length) {
     // Small table for now; move to a bit-indexed search (or pgvector) when it grows.
-    const { data } = await db.from("proofs").select("dhash").not("dhash", "is", null).neq("deal_id", p.dealId).order("created_at", { ascending: false }).limit(5000);
+    const { data } = await db
+      .from("proofs")
+      .select("dhash")
+      .not("dhash", "is", null)
+      .neq("deal_id", p.dealId)
+      .order("created_at", { ascending: false })
+      .limit(5000);
     if ((data ?? []).some((r) => hamming(r.dhash as string, p.dhash as string) <= SIMILAR_BITS)) flags.push("similar_photo");
   }
   if (p.takenAt !== null && Date.now() - p.takenAt > 6 * 3_600_000) flags.push("old_file");
@@ -119,10 +125,23 @@ export async function proofsFor(dealId: string, { includeRemoved = false } = {})
     .eq("deal_id", dealId)
     .order("created_at");
   if (!includeRemoved) q = q.is("removed_at", null);
-  const { data } = await q.returns<{ id: string; kind: ProofKind; file_path: string | null; mime: string | null; amount: number | null; note: string | null; flags: string[]; created_at: string; uploaded_by: string; removed_at: string | null }[]>();
+  const { data } = await q.returns<
+    {
+      id: string;
+      kind: ProofKind;
+      file_path: string | null;
+      mime: string | null;
+      amount: number | null;
+      note: string | null;
+      flags: string[];
+      created_at: string;
+      uploaded_by: string;
+      removed_at: string | null;
+    }[]
+  >();
   const rows = data ?? [];
   const paths = rows.map((r) => r.file_path).filter((x): x is string => Boolean(x));
-  const signed = paths.length ? (await db.storage.from(PROOF_BUCKET).createSignedUrls(paths, 3600)).data ?? [] : [];
+  const signed = paths.length ? ((await db.storage.from(PROOF_BUCKET).createSignedUrls(paths, 3600)).data ?? []) : [];
   const urlOf = new Map(signed.map((s) => [s.path, s.signedUrl]));
   return rows.map((r) => ({
     id: r.id,
@@ -140,7 +159,12 @@ export async function proofsFor(dealId: string, { includeRemoved = false } = {})
 
 /** How many proofs of one kind a task has (start photo present? progress cap). */
 export async function proofCount(dealId: string, kind: ProofKind, uploadedBy?: string): Promise<number> {
-  let q = createAdminClient().from("proofs").select("id", { count: "exact", head: true }).eq("deal_id", dealId).eq("kind", kind).is("removed_at", null);
+  let q = createAdminClient()
+    .from("proofs")
+    .select("id", { count: "exact", head: true })
+    .eq("deal_id", dealId)
+    .eq("kind", kind)
+    .is("removed_at", null);
   if (uploadedBy) q = q.eq("uploaded_by", uploadedBy); // a task posted anew: the earlier helper's photos don't count
   const { count } = await q;
   return count ?? 0;

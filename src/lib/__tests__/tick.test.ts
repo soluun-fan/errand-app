@@ -18,6 +18,7 @@ const jobs = vi.hoisted(() => ({
   purgeIdlePresence: vi.fn(),
   runAutoPayouts: vi.fn(),
   sweepRefunds: vi.fn(),
+  remindCheckEnding: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/calls", () => ({ purgeOldSignals: jobs.purgeOldSignals }));
@@ -30,6 +31,7 @@ vi.mock("@/lib/task-photos", () => ({ purgeLooseTaskPhotos: jobs.purgeLooseTaskP
 vi.mock("@/lib/work-photos", () => ({ purgeLooseReviewPhotos: jobs.purgeLooseReviewPhotos }));
 vi.mock("@/lib/withdrawals", () => ({ runAutoPayouts: jobs.runAutoPayouts }));
 vi.mock("@/lib/payments/service", () => ({ sweepRefunds: jobs.sweepRefunds }));
+vi.mock("@/lib/check-reminders", () => ({ remindCheckEnding: jobs.remindCheckEnding }));
 vi.mock("@/lib/standards-tick", () => ({
   markLateHelpers: jobs.markLateHelpers,
   warnSoonLate: jobs.warnSoonLate,
@@ -53,6 +55,7 @@ it("reports successful work and passes the same clock to timed jobs", async () =
   await expect(runTick(123)).resolves.toMatchObject({ settled: 3, dispatched: 2, failedDispatch: 0 });
   expect(jobs.settleDueDeals).toHaveBeenCalledWith(123);
   expect(jobs.repingSos).toHaveBeenCalledWith(123);
+  expect(jobs.remindCheckEnding).toHaveBeenCalledWith(123);
 });
 
 it.each(["repingSos", "settleDueDeals", "openDealIds", "purgeKycFiles", "sweepRefunds"] as const)(

@@ -4,13 +4,15 @@ import { fmtMoney } from "@/lib/format";
 function caption(p: ProofView, t: T): string {
   if (p.kind === "receipt" && p.amount !== null) return t("proof.receiptAmount", { amount: fmtMoney(p.amount) });
   if (p.kind === "start") return t("proof.start");
+  if (p.kind === "evidence") return t("proof.evidence");
   if (p.kind === "progress") return p.note ?? t("proof.progress");
   if (p.note === "check-out") return t("care.checkedOut");
   return t("proof.handover");
 }
 
 /** HH:mm in Ulaanbaatar — when the photo reached us (the order of events). */
-const clock = (ms: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ulaanbaatar" }).format(ms);
+const clock = (ms: number) =>
+  new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ulaanbaatar" }).format(ms);
 import type { ProofView } from "@/lib/proofs";
 import { MapPin } from "lucide-react";
 
@@ -35,7 +37,13 @@ export function ProofGallery({
           {p.url ? (
             p.isVideo ? (
               // eslint-disable-next-line jsx-a11y/media-has-caption -- a silent proof clip of the work; nothing to caption
-              <video src={p.url} controls playsInline preload="metadata" className="aspect-square w-full rounded-input bg-fill object-cover" />
+              <video
+                src={p.url}
+                controls
+                playsInline
+                preload="metadata"
+                className="aspect-square w-full rounded-input bg-fill object-cover"
+              />
             ) : (
               <a href={p.url} target="_blank" rel="noopener noreferrer">
                 {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL */}
@@ -52,7 +60,9 @@ export function ProofGallery({
           <figcaption className="text-small text-ink-2">
             <span className="tabular-nums">{clock(p.at)}</span> · {caption(p, t)}
           </figcaption>
-          {p.removed && <span className="rounded-input bg-fill px-2 py-1 text-caption font-medium text-ink-2">{t("proof.removedTag")}</span>}
+          {p.removed && (
+            <span className="rounded-input bg-fill px-2 py-1 text-caption font-medium text-ink-2">{t("proof.removedTag")}</span>
+          )}
           {action?.(p)}
           {showFlags &&
             p.flags.map((f) => (

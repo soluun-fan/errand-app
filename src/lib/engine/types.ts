@@ -169,6 +169,13 @@ export interface TaskRules {
   keepFeeOnCancel?: number;
   /** A request to pay extra for items over budget lapses after this long without an answer. */
   topUpWaitMinutes?: number;
+  /**
+   * Set (2026-12-02): the customer's cancel fee applies only once the helper tapped "on my way" and has
+   * been on the way this many minutes. Absent on older tasks: the fee applied from payment.
+   */
+  cancelFeeEnRouteMinutes?: number;
+  /** After a dispute opens, the helper has this long to answer before Ops may refund or split (2026-12-02). */
+  disputeReplyHours?: number;
 }
 
 export const DEFAULT_DETAILS: ErrandDetails = {
@@ -201,7 +208,7 @@ export interface TopUp {
   providerRef: string | null;
   at: number;
 }
-export type DisputeOutcome = "release" | "refund";
+export type DisputeOutcome = "release" | "refund" | "split";
 
 export interface Offer {
   helperId: string;
@@ -232,6 +239,11 @@ export interface Dispute {
   outcome: DisputeOutcome | null;
   decidedBy: string | null;
   decidedAt: number | null;
+  /** A split (2026-12-02): this much of the helper's fee went back to the customer. */
+  refundAmount?: number | null;
+  /** The helper's side of the story (2026-12-02), once. */
+  reply?: string | null;
+  replyAt?: number | null;
 }
 
 interface DealBase {
@@ -290,7 +302,7 @@ export interface ErrandDeal extends DealBase {
   absentAt?: number | null;
   /**
    * How money moves (owner, 2026-11-18): "held" — the whole amount is held until the customer
-   * confirms (escrow); "direct" — only our service fee goes through the payment provider and the
+   * confirms (we are the seller of the service, not an escrow); "direct" — only our service fee goes through the payment provider and the
    * customer pays the helper themselves after the job. Fixed at posting.
    */
   payMode: PayMode;
@@ -459,7 +471,9 @@ export type Command =
   | { type: "handover" } // goods: seller handed the item over
   | { type: "confirm" }
   | { type: "dispute"; reason: string; note?: string }
-  | { type: "resolve"; outcome: DisputeOutcome }
+  // Ops; `refund` (of the helper's fee) for a split; `urgent`: a safety or fraud case, decided without waiting for the helper's reply
+  | { type: "resolve"; outcome: DisputeOutcome; refund?: number; urgent?: boolean }
+  | { type: "dispute_reply"; note: string } // the helper answers a dispute, once
   | { type: "auto_release" };
 
 export type CommandType = Command["type"];

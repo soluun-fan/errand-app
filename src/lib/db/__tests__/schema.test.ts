@@ -134,10 +134,9 @@ describe("migration", () => {
   });
 
   it("creates a profile for every auth user", async () => {
-    const r = await db.query<{ name: string; phone: string; role: string }>(
-      `select name, phone, role from public.profiles where id = $1`,
-      [U.c1],
-    );
+    const r = await db.query<{ name: string; phone: string; role: string }>(`select name, phone, role from public.profiles where id = $1`, [
+      U.c1,
+    ]);
     expect(r.rows[0]).toEqual({ name: "C1", phone: "97688000001", role: "customer" });
   });
 
@@ -202,14 +201,22 @@ describe("engine → database round trip", () => {
     d = await step(d, { type: "apply", note: "first" }, helper(U.h1), T0 + 1000);
     d = await step(d, { type: "apply", note: "second", price: 12000 }, helper(U.h2, ["shop"]), T0 + 2000);
     d = await step(d, { type: "choose", helperId: U.h2 }, customer(U.c1), T0 + 3000);
-    expect(d.type === "errand" && d.offers.map((o) => [o.note, o.price])).toEqual([["first", null], ["second", 12000]]);
+    expect(d.type === "errand" && d.offers.map((o) => [o.note, o.price])).toEqual([
+      ["first", null],
+      ["second", 12000],
+    ]);
     d = await pay(d, T0 + 4000);
     expect(d.heldAmount).toBe(12000 + 1000);
     await noViolations();
   });
 
   it("a match not paid in time reopens the task (booked: 30 min): fee, pay_by and the dropped offer persist", async () => {
-    let d = await postErrand({ mode: "schedule", scheduledAt: T0 + 30 * HOUR_MS, itemBudget: 0, location: { lat: 47.9184, lng: 106.9177 } });
+    let d = await postErrand({
+      mode: "schedule",
+      scheduledAt: T0 + 30 * HOUR_MS,
+      itemBudget: 0,
+      location: { lat: 47.9184, lng: 106.9177 },
+    });
     expect(d.type === "errand" && d.location).toEqual({ lat: 47.9184, lng: 106.9177 });
     d = await step(d, { type: "apply", note: "quote", price: 20000 }, helper(U.h1), T0 + 1000);
     d = await step(d, { type: "choose", helperId: U.h1 }, customer(U.c1), T0 + 2000);
@@ -217,6 +224,27 @@ describe("engine → database round trip", () => {
     const later = T0 + 2000 + 30 * 60_000;
     d = await persist(d, runDue(d, later) as Transition, later); // persist() asserts DB == engine
     expect(d).toMatchObject({ status: "open", fee: 9000, payBy: null, helperId: null, offers: [] });
+    await noViolations();
+  });
+
+  it("errand dispute: the helper replies, Ops splits; the reply and the refund round-trip, money balances (2026-12-02)", async () => {
+    let d = await postErrand();
+    d = await step(d, { type: "accept" }, helper(U.h1), T0 + 60_000);
+    d = await pay(d, T0 + 90_000);
+    d = await step(d, { type: "start" }, helper(U.h1), T0 + 120_000);
+    d = await step(d, { type: "record_receipt", amount: 35500 }, helper(U.h1), T0 + 180_000);
+    d = await step(d, { type: "record_handover" }, helper(U.h1), T0 + 240_000);
+    d = await step(d, { type: "finish" }, helper(U.h1), T0 + 300_000);
+    d = await step(d, { type: "dispute", reason: "Done badly", note: "Wrong bread" }, customer(U.c1), T0 + 360_000);
+    d = await step(d, { type: "dispute_reply", note: "Shop had no Atar bread, I asked in chat" }, helper(U.h1), T0 + 400_000);
+    expect(d.dispute).toMatchObject({ reply: "Shop had no Atar bread, I asked in chat", replyAt: T0 + 400_000 });
+    d = await step(d, { type: "resolve", outcome: "split", refund: 4000 }, admin, T0 + 500_000);
+    expect(d.status).toBe("released");
+    expect(d.dispute).toMatchObject({ outcome: "split", refundAmount: 4000 });
+    const bal = (acc: string) => scalar<string>(db, `select public.account_balance($1, $2)::text as v`, [acc, d.id]);
+    expect(await bal(`payable:${U.h1}`)).toBe(String(9000 - 900 - 4000 + 35500));
+    expect(await bal(`ext:${U.c1}`)).toBe(String(-48000 + 2500 + 4000));
+    expect(await bal("hold")).toBe("0");
     await noViolations();
   });
 
@@ -291,7 +319,10 @@ describe("engine → database round trip", () => {
     expect(await pauseAfter(T0)).toBe(1);
     expect(await pauseAfter(T0 + 2 * 86_400_000)).toBe(3);
     expect(await pauseAfter(T0 + 6 * 86_400_000)).toBe(7);
-    const rows = await db.query<{ pause_days: number; nth_in_30d: number }>(`select pause_days, nth_in_30d from public.helper_penalties where helper_id = $1 order by created_at`, [U.h2]);
+    const rows = await db.query<{ pause_days: number; nth_in_30d: number }>(
+      `select pause_days, nth_in_30d from public.helper_penalties where helper_id = $1 order by created_at`,
+      [U.h2],
+    );
     expect(rows.rows).toEqual([
       { pause_days: 1, nth_in_30d: 1 },
       { pause_days: 3, nth_in_30d: 2 },
@@ -336,9 +367,7 @@ describe("database safety nets (even if app code is wrong)", () => {
     const stale = d;
     await step(d, { type: "accept" }, helper(U.h1), T0);
     const t = apply(stale, { type: "accept" }, { now: T0, actor: helper(U.h2, ["shop"]) });
-    const err = await sqlError(
-      as(db, "service_role", null, (tx) => rpc(tx, "apply_transition", applyTransitionArgs(stale, t, T0))),
-    );
+    const err = await sqlError(as(db, "service_role", null, (tx) => rpc(tx, "apply_transition", applyTransitionArgs(stale, t, T0))));
     expect(err.code).toBe("PT409");
     const now = await loadDeal(db, d.id);
     expect(now?.type === "errand" && now.helperId).toBe(U.h1);
@@ -396,11 +425,17 @@ describe("dispatch queries", () => {
       [uid, online, lat, lng, radius, ago],
     );
   const candidates = (dealId: string, maxKm: number) =>
-    as(db, "service_role", null, async (tx) =>
-      (await tx.query<{ helper_id: string; distance_km: number }>(
-        `select helper_id, distance_km from public.dispatch_candidates($1, $2)`,
-        [dealId, maxKm],
-      )).rows,
+    as(
+      db,
+      "service_role",
+      null,
+      async (tx) =>
+        (
+          await tx.query<{ helper_id: string; distance_km: number }>(
+            `select helper_id, distance_km from public.dispatch_candidates($1, $2)`,
+            [dealId, maxKm],
+          )
+        ).rows,
     );
 
   it("finds online, approved helpers in the category within both radii, with distance", async () => {
@@ -449,8 +484,13 @@ describe("dispatch queries", () => {
     const c = await candidates(d.id, 2);
     expect(c.map((r) => r.helper_id)).toEqual([U.h1]);
     expect(c[0].distance_km).toBeLessThan(0.2);
-    const feed = await as(db, "service_role", null, async (tx) =>
-      (await tx.query<{ deal_id: string; distance_km: number }>(`select deal_id, distance_km from public.nearby_open_deals($1)`, [U.h1])).rows,
+    const feed = await as(
+      db,
+      "service_role",
+      null,
+      async (tx) =>
+        (await tx.query<{ deal_id: string; distance_km: number }>(`select deal_id, distance_km from public.nearby_open_deals($1)`, [U.h1]))
+          .rows,
     );
     expect(feed.find((r) => r.deal_id === d.id)?.distance_km).toBeLessThan(0.2);
     // half a pin is refused by the database
@@ -494,19 +534,27 @@ describe("proof storage", () => {
 describe("chat privacy", () => {
   it("delivers a helper's question and the owner's reply on an open job without creating an application", async () => {
     const d = await postErrand({ itemBudget: 0 });
-    const send = (from: string, text: string) => as(db, "service_role", null, tx => tx.query(
-      `insert into public.messages (deal_id, helper_id, from_user_id, text, flags)
-       values ($1, $2, $3, $4, '{inquiry}')`, [d.id, U.h1, from, text],
-    ));
+    const send = (from: string, text: string) =>
+      as(db, "service_role", null, (tx) =>
+        tx.query(
+          `insert into public.messages (deal_id, helper_id, from_user_id, text, flags)
+       values ($1, $2, $3, $4, '{inquiry}')`,
+          [d.id, U.h1, from, text],
+        ),
+      );
     await send(U.h1, "Does the parcel fit in a backpack?");
-    const inbox = await as(db, "authenticated", U.c1, tx => tx.query(
-      `select helper_id from public.messages where deal_id = $1 and flags @> '{inquiry}' and from_user_id <> $2 and seen_at is null`, [d.id, U.c1],
-    ));
+    const inbox = await as(db, "authenticated", U.c1, (tx) =>
+      tx.query(
+        `select helper_id from public.messages where deal_id = $1 and flags @> '{inquiry}' and from_user_id <> $2 and seen_at is null`,
+        [d.id, U.c1],
+      ),
+    );
     expect(inbox.rows).toEqual([{ helper_id: U.h1 }]);
     await send(U.c1, "Yes, it is a paperback book.");
-    const conversation = (who: string) => as(db, "authenticated", who, tx => tx.query(
-      `select text from public.messages where deal_id = $1 and helper_id = $2 order by created_at`, [d.id, U.h1],
-    ));
+    const conversation = (who: string) =>
+      as(db, "authenticated", who, (tx) =>
+        tx.query(`select text from public.messages where deal_id = $1 and helper_id = $2 order by created_at`, [d.id, U.h1]),
+      );
     expect((await conversation(U.h1)).rows).toHaveLength(2);
     expect((await conversation(U.h2)).rows).toEqual([]);
     expect(await scalar<number>(db, `select count(*)::int as v from public.offers where deal_id = $1`, [d.id])).toBe(0);
@@ -517,14 +565,21 @@ describe("chat privacy", () => {
     const d = await postErrand({ itemBudget: 0 });
     const msg = (helperId: string, from: string, text: string) =>
       as(db, "service_role", null, (tx) =>
-        tx.query(`insert into public.messages (deal_id, helper_id, from_user_id, text) values ($1, $2, $3, $4)`, [d.id, helperId, from, text]),
+        tx.query(`insert into public.messages (deal_id, helper_id, from_user_id, text) values ($1, $2, $3, $4)`, [
+          d.id,
+          helperId,
+          from,
+          text,
+        ]),
       );
     await msg(U.h1, U.c1, "to first helper");
     await msg(U.h1, U.h1, "from first helper");
     await msg(U.h2, U.c1, "to second helper");
     const read = (uid: string) =>
       as(db, "authenticated", uid, async (tx) =>
-        (await tx.query<{ text: string }>(`select text from public.messages where deal_id = $1 order by created_at, text`, [d.id])).rows.map((r) => r.text),
+        (
+          await tx.query<{ text: string }>(`select text from public.messages where deal_id = $1 order by created_at, text`, [d.id])
+        ).rows.map((r) => r.text),
       );
     expect(await read(U.c1)).toHaveLength(3); // the customer
     expect(await read(U.h1)).toEqual(expect.arrayContaining(["to first helper", "from first helper"]));
@@ -554,7 +609,12 @@ describe("call signal privacy", () => {
       ),
     );
     const seen = (uid: string) =>
-      as(db, "authenticated", uid, async (tx) => (await tx.query(`select kind from public.call_signals where call_id = $1`, [callId])).rows.length);
+      as(
+        db,
+        "authenticated",
+        uid,
+        async (tx) => (await tx.query(`select kind from public.call_signals where call_id = $1`, [callId])).rows.length,
+      );
     expect(await seen(U.c1)).toBe(1); // caller
     expect(await seen(U.h1)).toBe(1); // callee
     expect(await seen(U.h2)).toBe(0);
@@ -562,13 +622,23 @@ describe("call signal privacy", () => {
     expect(await seen(U.ops)).toBe(0);
     const write = await sqlError(
       as(db, "authenticated", U.c1, (tx) =>
-        tx.query(`insert into public.call_signals (deal_id, call_id, from_user_id, to_user_id, kind) values ($1, $2, $3, $4, 'hangup')`, [d.id, callId, U.c1, U.h1]),
+        tx.query(`insert into public.call_signals (deal_id, call_id, from_user_id, to_user_id, kind) values ($1, $2, $3, $4, 'hangup')`, [
+          d.id,
+          callId,
+          U.c1,
+          U.h1,
+        ]),
       ),
     );
     expect(write.message).toMatch(/permission denied/);
     const bad = await sqlError(
       as(db, "service_role", null, (tx) =>
-        tx.query(`insert into public.call_signals (deal_id, call_id, from_user_id, to_user_id, kind) values ($1, $2, $3, $4, 'offer')`, [d.id, callId, U.c1, U.h1]),
+        tx.query(`insert into public.call_signals (deal_id, call_id, from_user_id, to_user_id, kind) values ($1, $2, $3, $4, 'offer')`, [
+          d.id,
+          callId,
+          U.c1,
+          U.h1,
+        ]),
       ),
     );
     expect(bad.message).toMatch(/check constraint/); // an offer without SDP
@@ -580,9 +650,18 @@ describe("saved helpers (♡)", () => {
     await as(db, "service_role", null, (tx) =>
       tx.query(`insert into public.saved_helpers (customer_id, helper_id) values ($1, $2), ($3, $2)`, [U.c1, U.h1, U.c2]),
     );
-    const mine = await as(db, "authenticated", U.c1, async (tx) => (await tx.query<{ helper_id: string }>(`select helper_id from public.saved_helpers`)).rows);
+    const mine = await as(
+      db,
+      "authenticated",
+      U.c1,
+      async (tx) => (await tx.query<{ helper_id: string }>(`select helper_id from public.saved_helpers`)).rows,
+    );
     expect(mine).toEqual([{ helper_id: U.h1 }]); // c2's row stays invisible to c1
-    const write = await sqlError(as(db, "authenticated", U.c1, (tx) => tx.query(`insert into public.saved_helpers (customer_id, helper_id) values ($1, $2)`, [U.c1, U.h2])));
+    const write = await sqlError(
+      as(db, "authenticated", U.c1, (tx) =>
+        tx.query(`insert into public.saved_helpers (customer_id, helper_id) values ($1, $2)`, [U.c1, U.h2]),
+      ),
+    );
     expect(write.message).toMatch(/permission denied/);
     const self = await sqlError(db.query(`insert into public.saved_helpers (customer_id, helper_id) values ($1, $1)`, [U.h1]));
     expect(self.message).toMatch(/saved_helpers_not_self/);
@@ -599,7 +678,10 @@ describe("helper verification data", () => {
          values ($1, 'Solongo Bat', '1234', '1995-05-05', '{shop}', now())`,
         [U.c2],
       );
-      await tx.query(`insert into public.payout_accounts (user_id, bank, account_number, holder_name) values ($1, 'Хаан банк', 'MN120005005005123456', 'Solongo Bat')`, [U.c2]);
+      await tx.query(
+        `insert into public.payout_accounts (user_id, bank, account_number, holder_name) values ($1, 'Хаан банк', 'MN120005005005123456', 'Solongo Bat')`,
+        [U.c2],
+      );
     });
     for (const sql of [`select * from public.helper_applications`, `select * from public.payout_accounts`]) {
       for (const uid of [U.c2, U.h1]) {
@@ -610,7 +692,10 @@ describe("helper verification data", () => {
     // only one application waiting for review per person
     const dup = await sqlError(
       as(db, "service_role", null, (tx) =>
-        tx.query(`insert into public.helper_applications (user_id, legal_name, id_last4, categories, consent_at) values ($1, 'Solongo Bat', '1234', '{shop}', now())`, [U.c2]),
+        tx.query(
+          `insert into public.helper_applications (user_id, legal_name, id_last4, categories, consent_at) values ($1, 'Solongo Bat', '1234', '{shop}', now())`,
+          [U.c2],
+        ),
       ),
     );
     expect(dup.message).toMatch(/duplicate key/);
@@ -627,10 +712,15 @@ describe("helper verification data", () => {
 describe("safety controls", () => {
   const controls = (sql: string) => as(db, "service_role", null, (tx) => tx.query(`update public.platform_controls set ${sql}`));
   const reset = () =>
-    controls(`posting_paused = false, payments_paused = false, max_deal_amount = 300000, max_customer_daily = 600000, max_total_held = 5000000`);
+    controls(
+      `posting_paused = false, payments_paused = false, max_deal_amount = 300000, max_customer_daily = 600000, max_total_held = 5000000`,
+    );
   const check = (deal: string, payer: string, amount: number) =>
-    as(db, "service_role", null, async (tx) =>
-      (await tx.query<{ v: string | null }>(`select public.payin_check($1, $2, $3) as v`, [deal, payer, amount])).rows[0].v,
+    as(
+      db,
+      "service_role",
+      null,
+      async (tx) => (await tx.query<{ v: string | null }>(`select public.payin_check($1, $2, $3) as v`, [deal, payer, amount])).rows[0].v,
     );
 
   it("payin_check: OK by default; refuses when paused or over a cap (per task, per customer per day, platform)", async () => {
@@ -698,15 +788,27 @@ describe("safety controls", () => {
       );
     await sos();
     expect((await sqlError(sos())).message).toMatch(/duplicate key/);
-    await as(db, "service_role", null, (tx) => tx.query(`update public.incidents set status = 'resolved', ops_note = 'Called, safe', resolved_at = now() where deal_id = $1`, [d.id]));
+    await as(db, "service_role", null, (tx) =>
+      tx.query(`update public.incidents set status = 'resolved', ops_note = 'Called, safe', resolved_at = now() where deal_id = $1`, [
+        d.id,
+      ]),
+    );
     await sos(); // a new SOS after the first was resolved is fine
     const unresolved = await sqlError(
-      as(db, "service_role", null, (tx) => tx.query(`update public.incidents set status = 'resolved' where deal_id = $1 and status = 'open'`, [d.id])),
+      as(db, "service_role", null, (tx) =>
+        tx.query(`update public.incidents set status = 'resolved' where deal_id = $1 and status = 'open'`, [d.id]),
+      ),
     );
     expect(unresolved.message).toMatch(/resolved_has_note/);
 
-    await as(db, "service_role", null, (tx) => tx.query(`insert into public.ops_audit_log (actor_id, action, target) values ($1, 'controls.update', 'platform')`, [U.ops]));
-    for (const sql of [`update public.ops_audit_log set action = 'x'`, `delete from public.ops_audit_log`, `delete from public.platform_controls`]) {
+    await as(db, "service_role", null, (tx) =>
+      tx.query(`insert into public.ops_audit_log (actor_id, action, target) values ($1, 'controls.update', 'platform')`, [U.ops]),
+    );
+    for (const sql of [
+      `update public.ops_audit_log set action = 'x'`,
+      `delete from public.ops_audit_log`,
+      `delete from public.platform_controls`,
+    ]) {
       const err = await sqlError(as(db, "service_role", null, (tx) => tx.query(sql)));
       expect(err.message, sql).toMatch(/append-only|single row/);
     }
@@ -727,7 +829,18 @@ describe("pricing (helpers keep 100%, flat service fee)", () => {
   it("a task at today's prices round-trips; release pays the helper the whole price", async () => {
     const id = dealId();
     const t = createErrand(
-      { id, title: "Queue", description: "Hospital queue", category: "queue", mode: "now", address: "x", itemBudget: 0, fee: 14000, customerId: U.c1, details: { minutes: 120 } },
+      {
+        id,
+        title: "Queue",
+        description: "Hospital queue",
+        category: "queue",
+        mode: "now",
+        address: "x",
+        itemBudget: 0,
+        fee: 14000,
+        customerId: U.c1,
+        details: { minutes: 120 },
+      },
       { now: T0, actor: customer(U.c1) },
     );
     let d = await persist(null, t, T0);
@@ -755,7 +868,17 @@ describe("pricing (helpers keep 100%, flat service fee)", () => {
     let d = await persist(
       null,
       createErrand(
-        { id: dealId(), title: "Move", description: "Boxes", category: "carry", mode: "now", address: "x", itemBudget: 0, fee: 10000, customerId: U.c1 },
+        {
+          id: dealId(),
+          title: "Move",
+          description: "Boxes",
+          category: "carry",
+          mode: "now",
+          address: "x",
+          itemBudget: 0,
+          fee: 10000,
+          customerId: U.c1,
+        },
         { now: T0, actor: customer(U.c1) },
       ),
       T0,
@@ -776,15 +899,35 @@ describe("pricing (helpers keep 100%, flat service fee)", () => {
   });
 
   it("settings are one server-only row whose defaults match the engine", async () => {
-    const row = await as(db, "service_role", null, async (tx) => (await tx.query<Record<string, unknown>>(`select * from public.pricing_settings`)).rows);
+    const row = await as(
+      db,
+      "service_role",
+      null,
+      async (tx) => (await tx.query<Record<string, unknown>>(`select * from public.pricing_settings`)).rows,
+    );
     expect(row).toHaveLength(1);
     // base fee lowered to 4,000₮ on 2026-11-24 (migration 20261124010000); the engine default stays 5,000₮
-    expect(row[0]).toMatchObject({ base_fee: 4000, per_half_hour: 3000, per_km: 1500, heavy_fee: 3000, tools_fee: 2000, night_fee: 1000, price_down_bps: 2000, price_up_bps: 3000 });
+    expect(row[0]).toMatchObject({
+      base_fee: 4000,
+      per_half_hour: 3000,
+      per_km: 1500,
+      heavy_fee: 3000,
+      tools_fee: 2000,
+      night_fee: 1000,
+      price_down_bps: 2000,
+      price_up_bps: 3000,
+    });
     expect(row[0].service_fee_tiers).toEqual(DEFAULT_CONFIG.serviceFeeTiers);
-    expect(row[0]).toMatchObject({ service_fee_bps: DEFAULT_CONFIG.serviceFeeBps, service_fee_min: DEFAULT_CONFIG.serviceFeeMin, service_fee_max: DEFAULT_CONFIG.serviceFeeMax });
+    expect(row[0]).toMatchObject({
+      service_fee_bps: DEFAULT_CONFIG.serviceFeeBps,
+      service_fee_min: DEFAULT_CONFIG.serviceFeeMin,
+      service_fee_max: DEFAULT_CONFIG.serviceFeeMax,
+    });
     const bad = await sqlError(as(db, "service_role", null, (tx) => tx.query(`update public.pricing_settings set price_down_bps = 9000`)));
     expect(bad.message).toMatch(/check constraint/);
-    expect((await sqlError(as(db, "service_role", null, (tx) => tx.query(`delete from public.pricing_settings`)))).message).toMatch(/single row/);
+    expect((await sqlError(as(db, "service_role", null, (tx) => tx.query(`delete from public.pricing_settings`)))).message).toMatch(
+      /single row/,
+    );
     const err = await sqlError(as(db, "authenticated", U.c1, (tx) => tx.query(`select * from public.pricing_settings`)));
     expect(err.message).toMatch(/permission denied/);
   });
@@ -793,14 +936,23 @@ describe("pricing (helpers keep 100%, flat service fee)", () => {
 describe("scheduler lease", () => {
   it("only one runner holds the lease until it expires or is released; clients can't touch it", async () => {
     const lease = (n: string, secs: number) =>
-      as(db, "service_role", null, async (tx) => (await tx.query<{ v: boolean }>(`select public.try_lease($1, $2) as v`, [n, secs])).rows[0].v);
+      as(
+        db,
+        "service_role",
+        null,
+        async (tx) => (await tx.query<{ v: boolean }>(`select public.try_lease($1, $2) as v`, [n, secs])).rows[0].v,
+      );
     expect(await lease("t1", 30)).toBe(true);
     expect(await lease("t1", 30)).toBe(false); // second runner refused
     await as(db, "service_role", null, (tx) => tx.query(`select public.release_lease('t1')`));
     expect(await lease("t1", 30)).toBe(true); // free again
     expect(await lease("t2", 0)).toBe(true);
     expect(await lease("t2", 30)).toBe(true); // a 0-second lease has already expired
-    for (const sql of [`select public.try_lease('x', 30)`, `select public.configure_scheduler('https://a.b/api/cron/tick', repeat('s', 40))`, `select * from public.system_heartbeats`]) {
+    for (const sql of [
+      `select public.try_lease('x', 30)`,
+      `select public.configure_scheduler('https://a.b/api/cron/tick', repeat('s', 40))`,
+      `select * from public.system_heartbeats`,
+    ]) {
       const err = await sqlError(as(db, "authenticated", U.c1, (tx) => tx.query(sql)));
       expect(err.message, sql).toMatch(/permission denied/);
     }
@@ -831,9 +983,7 @@ describe("send SMS hook (mock OTP)", () => {
 
   it("users cannot call the hook or read codes", async () => {
     for (const role of ["authenticated", "anon"] as const) {
-      const a = await sqlError(
-        as(db, role, U.c1, (tx) => tx.query(`select public.send_sms_hook($1::jsonb)`, [event("97688000001", "1")])),
-      );
+      const a = await sqlError(as(db, role, U.c1, (tx) => tx.query(`select public.send_sms_hook($1::jsonb)`, [event("97688000001", "1")])));
       expect(a.message).toMatch(/permission denied/);
       const b = await sqlError(as(db, role, U.c1, (tx) => tx.query(`select public.dev_latest_sms_code('97688000077')`)));
       expect(b.message).toMatch(/permission denied/);
@@ -852,9 +1002,7 @@ describe("row level security", () => {
   });
 
   const visibleDeals = (userId: string) =>
-    as(db, "authenticated", userId, async (tx) =>
-      (await tx.query<{ id: string }>(`select id from public.deals`)).rows.map((r) => r.id),
-    );
+    as(db, "authenticated", userId, async (tx) => (await tx.query<{ id: string }>(`select id from public.deals`)).rows.map((r) => r.id));
 
   it("customers see their own deals, not other people's", async () => {
     expect(await visibleDeals(U.c1)).toEqual(expect.arrayContaining([taken.id, open.id]));
@@ -865,14 +1013,22 @@ describe("row level security", () => {
 
   it("helpers can't read open tasks (exact pins, addresses) through the API — only tasks they took", async () => {
     // the feed is served by server code, which shows a ~300 m area until a helper is matched
-    const applied = await step(await postErrand({ title: "applied", category: "repair", fee: 15000, location: { lat: 47.9186, lng: 106.9177 } }), { type: "apply", note: "" }, helper(U.h1), T0);
+    const applied = await step(
+      await postErrand({ title: "applied", category: "repair", fee: 15000, location: { lat: 47.9186, lng: 106.9177 } }),
+      { type: "apply", note: "" },
+      helper(U.h1),
+      T0,
+    );
     const h1 = await visibleDeals(U.h1); // approved, all categories
     expect(h1).not.toContain(open.id);
     expect(h1).not.toContain(applied.id); // applying doesn't reveal the exact pin either
     expect(h1).not.toContain(taken.id);
     expect(await visibleDeals(U.h2)).toContain(taken.id); // the matched helper sees their task
-    const raw = await as(db, "authenticated", U.h1, async (tx) =>
-      (await tx.query(`select lat, lng, address, pickup_lat from public.deals where id = $1`, [applied.id])).rows,
+    const raw = await as(
+      db,
+      "authenticated",
+      U.h1,
+      async (tx) => (await tx.query(`select lat, lng, address, pickup_lat from public.deals where id = $1`, [applied.id])).rows,
     );
     expect(raw).toEqual([]);
   });
@@ -896,7 +1052,9 @@ describe("row level security", () => {
 
   it("names change only through the app's server, never straight from a browser", async () => {
     for (const id of [U.c1, U.c2]) {
-      const err = await sqlError(as(db, "authenticated", U.c1, (tx) => tx.query(`update public.profiles set name = 'Guigere Ops' where id = $1`, [id])));
+      const err = await sqlError(
+        as(db, "authenticated", U.c1, (tx) => tx.query(`update public.profiles set name = 'Guigere Ops' where id = $1`, [id])),
+      );
       expect(err.message).toMatch(/permission denied/);
     }
     expect(await scalar<string>(db, `select name as v from public.profiles where id = $1`, [U.c1])).not.toBe("Guigere Ops");
@@ -934,10 +1092,7 @@ describe("row level security", () => {
     expect(await count(U.ops)).toBe(total);
     expect(await count(U.c2)).toBeLessThan(total);
     const leaked = await as(db, "authenticated", U.c2, (tx) =>
-      tx.query(
-        `select 1 from public.ledger_entries where not (from_account like $1 or to_account like $1)`,
-        [`%${U.c2}`],
-      ),
+      tx.query(`select 1 from public.ledger_entries where not (from_account like $1 or to_account like $1)`, [`%${U.c2}`]),
     );
     expect(leaked.rows).toEqual([]);
   });
@@ -963,9 +1118,7 @@ describe("row level security", () => {
   });
 
   it("clients cannot call the write functions", async () => {
-    const err = await sqlError(
-      as(db, "authenticated", U.c1, (tx) => rpc(tx, "insert_deal", { p_deal: {}, p_events: [] })),
-    );
+    const err = await sqlError(as(db, "authenticated", U.c1, (tx) => rpc(tx, "insert_deal", { p_deal: {}, p_events: [] })));
     expect(err.message).toMatch(/permission denied/);
   });
 });
@@ -983,7 +1136,10 @@ describe("listings and direct requests (20261116040000)", () => {
       [U.h1, U.h2],
     );
     const now = Date.now();
-    const d = await postErrand({ category: "shop", location: { lat: 47.92, lng: 106.92 }, invite: { helperId: U.h2, openAfter: true } }, now);
+    const d = await postErrand(
+      { category: "shop", location: { lat: 47.92, lng: 106.92 }, invite: { helperId: U.h2, openAfter: true } },
+      now,
+    );
     expect(d.type === "errand" && d.invite).toMatchObject({ helperId: U.h2, openAfter: true });
     expect(await feed(U.h2)).toContain(d.id);
     expect(await feed(U.h1)).not.toContain(d.id);
@@ -1001,7 +1157,18 @@ describe("listings and direct requests (20261116040000)", () => {
   it("the database refuses a request to someone who isn't an approved helper for that kind of task, or to yourself", async () => {
     const t = (helperId: string, category: NewErrandInput["category"]) =>
       createErrand(
-        { id: dealId(), title: "T", description: "D", category, mode: "now", address: "A", itemBudget: 0, fee: 9000, customerId: U.c1, invite: { helperId, openAfter: true } },
+        {
+          id: dealId(),
+          title: "T",
+          description: "D",
+          category,
+          mode: "now",
+          address: "A",
+          itemBudget: 0,
+          fee: 9000,
+          customerId: U.c1,
+          invite: { helperId, openAfter: true },
+        },
         { now: T0, actor: customer(U.c1) },
         TEST_CONFIG,
       );
@@ -1010,7 +1177,9 @@ describe("listings and direct requests (20261116040000)", () => {
       expect(err.message).toMatch(/invited helper must be an approved helper/);
     }
     const mine = await postErrand({ category: "shop" });
-    const self = await sqlError(db.query(`update public.deals set invited_helper_id = customer_id, invite_until = now() where id = $1`, [mine.id]));
+    const self = await sqlError(
+      db.query(`update public.deals set invited_helper_id = customer_id, invite_until = now() where id = $1`, [mine.id]),
+    );
     expect(self.message).toMatch(/deals_invite_not_self/);
   });
 
@@ -1022,13 +1191,18 @@ describe("listings and direct requests (20261116040000)", () => {
     await db.query(`update public.profiles set bio = 'Машинтай', from_price = 8000 where id = $1`, [U.h1]);
     const seen = await as(db, "authenticated", U.c1, (tx) => tx.query(`select bio, from_price from public.profiles where id = $1`, [U.h1]));
     expect(seen.rows).toEqual([{ bio: "Машинтай", from_price: 8000 }]);
-    const write = await sqlError(as(db, "authenticated", U.h1, (tx) => tx.query(`update public.profiles set bio = 'x' where id = $1`, [U.h1])));
+    const write = await sqlError(
+      as(db, "authenticated", U.h1, (tx) => tx.query(`update public.profiles set bio = 'x' where id = $1`, [U.h1])),
+    );
     expect(write.message).toMatch(/permission denied/);
   });
 
   it("quick starts and search words are seeded, checked, and server-only", async () => {
     const pop = await scalar<number>(db, `select count(*)::int as v from public.quick_starts where kind = 'popular' and active`);
-    const winter = await scalar<number>(db, `select count(*)::int as v from public.quick_starts where kind = 'seasonal' and 11 = any (months)`);
+    const winter = await scalar<number>(
+      db,
+      `select count(*)::int as v from public.quick_starts where kind = 'seasonal' and 11 = any (months)`,
+    );
     expect(pop).toBe(5);
     expect(winter).toBe(5);
     const words = await db.query<{ category: string; word: string }>(`select category, word from public.category_keywords`);
@@ -1037,9 +1211,19 @@ describe("listings and direct requests (20261116040000)", () => {
     const { guessCategory } = await import("@/lib/category-guess");
     expect(guessCategory("Буйдан зөөх", byCat)).toBe("carry");
     expect(guessCategory("Бичиг баримт хүргэх", byCat)).toBe("deliver");
-    expect(guessCategory("эм авах", byCat)).toBe("shop");
+    // medicine can't be bought through the app: no guess, and no pharmacy quick start (20261202010000)
+    expect(guessCategory("эм авах", byCat)).toBeNull();
+    const pharmacy = await scalar<number>(
+      db,
+      `select count(*)::int as v from public.quick_starts where active and title_en ilike '%pharmacy%'`,
+    );
+    expect(pharmacy).toBe(0);
 
-    const month = await sqlError(db.query(`insert into public.quick_starts (kind, category, title_mn, title_en, months) values ('seasonal', 'shop', 'Тест', 'Test', '{13}')`));
+    const month = await sqlError(
+      db.query(
+        `insert into public.quick_starts (kind, category, title_mn, title_en, months) values ('seasonal', 'shop', 'Тест', 'Test', '{13}')`,
+      ),
+    );
     expect(month.message).toMatch(/quick_starts_months_check/);
     const upper = await sqlError(db.query(`insert into public.category_keywords (category, word) values ('shop', 'Талх')`));
     expect(upper.message).toMatch(/category_keywords_word_check/);

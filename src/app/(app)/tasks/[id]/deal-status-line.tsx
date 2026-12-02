@@ -1,6 +1,6 @@
 import { Countdown } from "@/components/countdown";
 import { amountDue, errandSplit, invitedOnly } from "@/lib/engine";
-import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { fmtClock, fmtDateTime, fmtMoney } from "@/lib/format";
 import type { ReactNode } from "react";
 
 import type { DealViewProps } from "./deal-view-types";
@@ -66,6 +66,14 @@ export function DealStatusLine({ p, helperName, payeeName }: { p: DealViewProps;
           {deal.checkUntil && (
             <span className="mt-2 block">
               <Countdown until={deal.checkUntil} serverNow={serverNow} template={t("deal.autoConfirm")} pill />
+            </span>
+          )}
+          {/* a clock time, not only a countdown (2026-12-02): "09:58" was read as a time of day */}
+          {deal.checkUntil && (
+            <span className="mt-1.5 block text-small font-semibold">
+              {t("deal.autoConfirmAt", {
+                time: deal.checkUntil - serverNow > 12 * 3_600_000 ? fmtDateTime(deal.checkUntil, locale) : fmtClock(deal.checkUntil),
+              })}
             </span>
           )}
           <span className="mt-1.5 block text-small text-ink-2">{t("deal.autoConfirmInfo")}</span>

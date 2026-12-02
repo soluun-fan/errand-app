@@ -6,6 +6,7 @@ import { Card, FlowHeader, Note, btn, field, fieldLabel } from "@/components/ui"
 import { getLocale, getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { openDisputes } from "@/lib/disputes";
+import { disputeReplyUntil, errandSplit } from "@/lib/engine";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { disputeReasonLabel } from "@/lib/labels";
 import { titled } from "@/lib/page-title";
@@ -39,6 +40,28 @@ export default async function OpsDisputesPage() {
       {disputes.length === 0 && <p className="text-body text-ink-2">{t("opsDisputes.none")}</p>}
       {disputes.map(({ deal, customerName, helperName, reason, note: customerNote, openedAt, messages }) => {
         const overdue = openedAt > 0 && now - openedAt > DAY_MS;
+        // a split (2026-12-02): part of the helper's fee back to the customer, in quarters rounded to 100₮
+        const feeNet = errandSplit({
+          fee: deal.fee,
+          itemBudget: deal.itemBudget,
+          receipt: deal.receiptAmount,
+          serviceFee: deal.serviceFee,
+          commissionBps: deal.commissionBps,
+        }).helperFeeNet;
+        const presets = [25, 50, 75]
+          .map((pct) => ({ pct, amount: Math.round((feeNet * pct) / 10_000) * 100 }))
+          .filter((x) => x.amount > 0 && x.amount < feeNet);
+        const canSplit = deal.payMode !== "direct" && presets.length > 0;
+        const replyUntil = disputeReplyUntil(deal);
+        // still inside the helper's reply window: Ops can skip it for a safety or fraud case (2026-12-02)
+        const waiting = !deal.dispute?.reply && replyUntil !== null && replyUntil > now;
+        const urgentBox = waiting && (
+          <label className="flex items-start gap-2 text-body">
+            <input type="checkbox" name="urgent" className="mt-1" />
+            <span>{t("opsDisputes.urgent")}</span>
+          </label>
+        );
+        const reply = deal.dispute?.reply ?? null;
         return (
           <Card key={deal.id}>
             <div className="flex items-start justify-between gap-2">
@@ -61,6 +84,18 @@ export default async function OpsDisputesPage() {
               <dd className="font-semibold">{disputeReasonLabel(reason, t)}</dd>
             </dl>
             {customerNote && <p className="whitespace-pre-line rounded-input bg-fill p-3 text-body">{customerNote}</p>}
+            <div className="text-body">
+              <p className="text-ink-2">{t("opsDisputes.replyLabel")}</p>
+              {reply ? (
+                <p className="whitespace-pre-line rounded-input bg-fill p-3">{reply}</p>
+              ) : (
+                <p className="font-semibold">
+                  {replyUntil !== null && replyUntil > now
+                    ? t("opsDisputes.replyNone", { time: fmtDateTime(replyUntil, locale) })
+                    : t("opsDisputes.replyNoneOld")}
+                </p>
+              )}
+            </div>
             <details className="text-small">
               <summary className="cursor-pointer py-2 font-semibold">{t("opsDisputes.chat", { n: messages.length })}</summary>
               {messages.length === 0 ? (
@@ -82,7 +117,7 @@ export default async function OpsDisputesPage() {
                 </ol>
               )}
             </details>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-2 ${canSplit ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               <ConfirmSheet
                 action={resolveDisputeAction}
                 fields={{ dealId: deal.id, outcome: "refund" }}
@@ -92,8 +127,32 @@ export default async function OpsDisputesPage() {
                 body={t("opsDisputes.refundBody", { amount: fmtMoney(deal.heldAmount), name: customerName })}
                 confirmLabel={t("opsDisputes.refund")}
               >
+                {urgentBox}
                 {note}
               </ConfirmSheet>
+              {canSplit && (
+                <ConfirmSheet
+                  action={resolveDisputeAction}
+                  fields={{ dealId: deal.id, outcome: "split" }}
+                  trigger={t("opsDisputes.split")}
+                  triggerClass={`${btn.secondary} w-full`}
+                  title={t("opsDisputes.split")}
+                  body={t("opsDisputes.splitBody", { fee: fmtMoney(feeNet), name: customerName })}
+                  confirmLabel={t("opsDisputes.split")}
+                >
+                  <fieldset className="flex flex-col gap-1.5">
+                    <legend className={fieldLabel}>{t("opsDisputes.splitAmount")}</legend>
+                    {presets.map((p, i) => (
+                      <label key={p.pct} className="flex items-center gap-2 text-body">
+                        <input type="radio" name="refund" value={p.amount} required defaultChecked={i === 1} />
+                        {t("opsDisputes.splitPreset", { pct: p.pct, amount: fmtMoney(p.amount) })}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {urgentBox}
+                  {note}
+                </ConfirmSheet>
+              )}
               <ConfirmSheet
                 action={resolveDisputeAction}
                 fields={{ dealId: deal.id, outcome: "release" }}

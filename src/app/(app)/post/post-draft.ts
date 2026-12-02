@@ -8,6 +8,22 @@ import { Briefcase, House, MapPin } from "lucide-react";
 
 /** One decision per screen (redesign): kind of task → what exactly → where & when → review. */
 export const STEPS = ["type", "what", "where", "review"] as const;
+export type StepName = (typeof STEPS)[number];
+/**
+ * Quick kinds (2026-12-02, owner: shopping, delivery, rubbish): what and where on one screen,
+ * the extras (kind of job, conditions, photos) behind "More options". The server action is the same.
+ */
+export const QUICK_KINDS: readonly CategoryId[] = ["shop", "deliver", "trash"];
+const QUICK_STEPS: readonly StepName[] = ["type", "what", "review"];
+export const stepsFor = (category: CategoryId): readonly StepName[] => (QUICK_KINDS.includes(category) ? QUICK_STEPS : STEPS);
+/** The screen showing a full-flow step index (server errors and links use those); a merged step lands on "what". */
+export function stepIndex(steps: readonly StepName[], full: number): number {
+  const i = steps.indexOf(STEPS[full] ?? "review");
+  return i >= 0 ? i : steps.indexOf("what");
+}
+/** What the helper does when an item is missing; added to the request as one line (shopping). */
+export const SUBSTITUTES = ["call", "similar", "skip"] as const;
+export type Substitute = (typeof SUBSTITUTES)[number];
 export const KM = [1, 3, 5, 10];
 /** "About how long?" choices, in minutes. */
 export const DURATIONS = [30, 60, 90, 120, 180, 240, 360, 480];
@@ -64,6 +80,8 @@ export interface Draft {
   places?: 1 | 2;
   /** "Choose for me": pick the best applicant if I haven't chosen in a few minutes. */
   autoPick: boolean;
+  /** Shopping: if an item is missing. Unset = say nothing. */
+  substitute?: Substitute;
 }
 
 /** The address fields a saved address fills in. */
@@ -82,7 +100,8 @@ export function fromSaved(a: SavedAddress): Partial<Draft> {
 }
 
 /** Does this task have a pickup and a drop-off? The customer's choice, else the kind's usual. */
-export const twoPlaces = (d: Pick<Draft, "places" | "category">): boolean => (d.places ? d.places === 2 : TWO_POINT_CATEGORIES.includes(d.category));
+export const twoPlaces = (d: Pick<Draft, "places" | "category">): boolean =>
+  d.places ? d.places === 2 : TWO_POINT_CATEGORIES.includes(d.category);
 
 /** Kinds that can be done without meeting the customer; in-home and care work always meet. */
 export const CONTACTLESS_KINDS: readonly CategoryId[] = ["shop", "deliver", "queue", "other", "trash"];

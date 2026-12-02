@@ -4,12 +4,12 @@
 Customer (post, pay, choose, confirm/dispute, rate, SafePay) · Helper (needs approval; feed, accept/quote, proof, payout) · Ops (approve helpers, decide disputes, ledger). One app, mode switch in avatar menu.
 
 ## Modes
-- **Instant**: standard low-risk tasks (shop, pickup, queue, light carry). System price shown upfront (customer may raise). Sent to eligible + available helpers; first to accept wins.
+- **Instant**: standard low-risk tasks (shop, pickup, queue, light carry). System price shown upfront (customer may raise). Sent to eligible + available helpers in waves; they apply ("Хийж чадна"), the customer chooses one or "Choose for me" picks the best applicant. There is no first-to-accept path in the app.
 - **Custom**: heavy/unclear/repairs or any "unknown" answer. Up to 5 quotes (price, arrival window, equipment); customer picks, then pays.
 - Timing (now / later) is a separate field.
 
 ## Eligibility before matching
-Filter out helpers who: aren't approved, are offline/unavailable, lack the category, lack required people/vehicle/equipment, or exceed travel time. Then: nearest by **travel time** → first to accept. No weighted scoring until ~200 completed jobs.
+Filter out helpers who: aren't approved, are offline/unavailable, lack the category, lack required people/vehicle/equipment, or exceed travel time. Then: nearest by **travel time**, applicants ranked for the customer (`dispatch/rank.ts`). No weighted scoring until ~200 completed jobs.
 Carry rule: heavy item + no lift + floor > 2 → 2 people. Vehicle needed → car-owning helpers only.
 
 ## Fees (configurable; live in `pricing_settings`, /ops/pricing) — see "Pricing" under As implemented

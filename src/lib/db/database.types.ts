@@ -790,10 +790,13 @@ export type Database = {
           opened_by: string;
           reason: string;
           note: string;
-          outcome: "release" | "refund" | null;
+          outcome: "release" | "refund" | "split" | null;
           decided_by: string | null;
           decided_at: string | null;
           created_at: string;
+          refund_amount: number | null;
+          reply: string | null;
+          reply_at: string | null;
         };
         Insert: {
           id?: string;
@@ -801,10 +804,13 @@ export type Database = {
           opened_by: string;
           reason: string;
           note?: string;
-          outcome?: "release" | "refund" | null;
+          outcome?: "release" | "refund" | "split" | null;
           decided_by?: string | null;
           decided_at?: string | null;
           created_at?: string;
+          refund_amount?: number | null;
+          reply?: string | null;
+          reply_at?: string | null;
         };
         Update: {
           id?: string;
@@ -812,10 +818,13 @@ export type Database = {
           opened_by?: string;
           reason?: string;
           note?: string;
-          outcome?: "release" | "refund" | null;
+          outcome?: "release" | "refund" | "split" | null;
           decided_by?: string | null;
           decided_at?: string | null;
           created_at?: string;
+          refund_amount?: number | null;
+          reply?: string | null;
+          reply_at?: string | null;
         };
         Relationships: [
           {
@@ -2175,6 +2184,9 @@ export type Database = {
           arrive_max_minutes: number;
           max_customer_delay_minutes: number;
           late_warn_minutes: number;
+          cancel_fee_en_route_minutes: number;
+          check_remind_minutes: number;
+          dispute_reply_hours: number;
         };
         Insert: {
           id?: boolean;
@@ -2230,6 +2242,9 @@ export type Database = {
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
           late_warn_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
+          dispute_reply_hours?: number;
         };
         Update: {
           id?: boolean;
@@ -2285,6 +2300,9 @@ export type Database = {
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
           late_warn_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
+          dispute_reply_hours?: number;
         };
         Relationships: [
           {
@@ -2566,7 +2584,7 @@ export type Database = {
         Row: {
           id: string;
           deal_id: string;
-          kind: "receipt" | "handover" | "start" | "progress";
+          kind: "receipt" | "handover" | "start" | "progress" | "evidence";
           file_path: string | null;
           amount: number | null;
           lat: number | null;
@@ -2587,7 +2605,7 @@ export type Database = {
         Insert: {
           id?: string;
           deal_id: string;
-          kind: "receipt" | "handover" | "start" | "progress";
+          kind: "receipt" | "handover" | "start" | "progress" | "evidence";
           file_path?: string | null;
           amount?: number | null;
           lat?: number | null;
@@ -2608,7 +2626,7 @@ export type Database = {
         Update: {
           id?: string;
           deal_id?: string;
-          kind?: "receipt" | "handover" | "start" | "progress";
+          kind?: "receipt" | "handover" | "start" | "progress" | "evidence";
           file_path?: string | null;
           amount?: number | null;
           lat?: number | null;
@@ -3694,6 +3712,16 @@ export type Database = {
         };
         Returns: string;
       };
+      claim_dispatch_wave: {
+        Args: {
+          p_deal_id: string | null;
+          p_expected_wave: number | null;
+          p_next_wave: number | null;
+          p_started_at: string | null;
+          p_added: number | null;
+        };
+        Returns: boolean;
+      };
       configure_scheduler: {
         Args: {
           p_url: string | null;
@@ -4028,7 +4056,7 @@ export type Database = {
         | "cancelled"
         | "expired";
       deal_type: "errand" | "goods";
-      dispute_outcome: "release" | "refund";
+      dispute_outcome: "release" | "refund" | "split";
       helper_status: "pending" | "approved" | "rejected";
       incident_kind: "sos" | "unsafe" | "harassment" | "theft" | "damage" | "scam" | "other";
       incident_status: "open" | "acknowledged" | "resolved";
@@ -4042,7 +4070,7 @@ export type Database = {
         | "cancel_fee"
         | "refund"
         | "withdrawal";
-      proof_kind: "receipt" | "handover" | "start" | "progress";
+      proof_kind: "receipt" | "handover" | "start" | "progress" | "evidence";
       user_role: "customer" | "helper" | "admin";
     };
     CompositeTypes: Record<never, never>;

@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { JobBeacon } from "@/components/job-beacon";
 import { ProofGallery } from "@/components/proof-gallery";
 import { ProofUploader } from "@/components/proof-uploader";
+import { EvidenceUploader } from "@/components/evidence-uploader";
 import { CareCheckOut } from "@/components/care-check-out";
 import { TaskMap, type MapMarker } from "@/components/task-map";
 import { ConfirmSheet } from "@/components/sheet";
@@ -54,7 +55,7 @@ import { arriveKmFor } from "@/lib/arrive";
 import { contactShareFor } from "@/lib/contact-share";
 import { ContactShare } from "@/components/contact-share";
 import { SOS_STATUSES } from "@/lib/incident-rules";
-import { CUSTOMER_TAGS } from "@/lib/labels";
+import { CUSTOMER_TAGS, disputeReasonLabel } from "@/lib/labels";
 import { liveSos } from "@/lib/incidents";
 import { organizationNames } from "@/lib/orgs";
 import { ContactRow } from "../../tasks/[id]/deal-view";
@@ -758,6 +759,34 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
         />
       )}
 
+      {/* a dispute: the helper's side first (2026-12-02), plus photos for our team */}
+      {mine && deal.status === "disputed" && (
+        <section className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-5">
+          <Note tone="warn">
+            {deal.dispute?.reply
+              ? t("disputeReply.sent")
+              : t("disputeReply.lead", { reason: disputeReasonLabel(deal.dispute?.reason ?? "", t) })}
+          </Note>
+          {deal.dispute?.note && <p className="whitespace-pre-line rounded-input bg-fill p-3 text-body">{deal.dispute.note}</p>}
+          {!deal.dispute?.reply && (
+            <ConfirmSheet
+              action={jobAction}
+              fields={{ dealId: deal.id, intent: "dispute_reply" }}
+              trigger={t("disputeReply.open")}
+              triggerClass={`${btn.primary} w-full`}
+              title={t("disputeReply.title")}
+              confirmLabel={t("disputeReply.submit")}
+            >
+              <label className={fieldLabel}>
+                {t("disputeReply.label")}
+                <textarea name="note" minLength={5} maxLength={1000} rows={5} required className={field} />
+              </label>
+            </ConfirmSheet>
+          )}
+          <EvidenceUploader dealId={deal.id} />
+        </section>
+      )}
+
       {/* finished: the helper rates the customer (helpers see it before taking their next task) */}
       {mine && deal.status === "released" && (
         <section className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-5">
@@ -775,7 +804,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
               <fieldset className="flex justify-center gap-1">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label key={n} className="cursor-pointer">
-                    <input type="radio" name="stars" value={n} required defaultChecked={n === 5} className="peer sr-only" />
+                    <input type="radio" name="stars" value={n} required className="peer sr-only" />
                     <span
                       aria-label={t("rating.stars", { n })}
                       className="flex h-12 w-12 items-center justify-center rounded-input border border-line text-title-lg text-ink-3 peer-checked:border-2 peer-checked:border-ink peer-checked:text-warn"
