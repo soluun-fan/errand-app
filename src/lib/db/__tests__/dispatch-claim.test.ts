@@ -32,10 +32,10 @@ afterAll(async () => {
   await db?.close();
 });
 
-const claim = (expected: number, next: number, added: number, role = "service_role") =>
+const claim = (expected: number, next: number, added: number, role: "service_role" | "authenticated" = "service_role"): Promise<boolean> =>
   as(db, role, role === "service_role" ? null : customerId, (tx) =>
     tx.query<{ v: boolean }>("select public.claim_dispatch_wave($1::uuid, $2, $3, now(), $4) as v", [dealId, expected, next, added]),
-  ).then((r) => r.rows[0].v);
+  ).then((r) => (r as { rows: { v: boolean }[] }).rows[0].v);
 const state = async () =>
   (await db.query<{ wave: number; notified: number }>("select wave, notified from public.dispatch_state where deal_id = $1", [dealId]))
     .rows[0];

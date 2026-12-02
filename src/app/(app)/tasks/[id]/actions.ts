@@ -17,7 +17,7 @@ import { getDealForViewer } from "@/lib/deals/queries";
 import { notifyChosen, resendAfterRaise, restartDispatch, runDispatch } from "@/lib/dispatch/run";
 import { alertOpsIfReview } from "@/lib/standards-tick";
 import { notify } from "@/lib/push";
-import { EngineError, amountDue, arriveBy, categoryTrust, ruleOf, type Command, type ErrandDeal } from "@/lib/engine";
+import { EngineError, amountDue, arriveBy, cancelSplit, categoryTrust, ruleOf, type Command, type ErrandDeal } from "@/lib/engine";
 import { workedTogether } from "@/lib/care";
 import { getRules } from "@/lib/rules";
 import { hadCareCall } from "@/lib/chat";
@@ -310,6 +310,11 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
           }
         }
         const before = cmd.type === "replace_helper" || cmd.type === "cancel" ? await loadDeal(db, dealId) : null;
+        // the cancel sheet showed a fee; if the helper's trip fee started since, show the new amount first (2026-12-02)
+        const shownFee = Number(form.get("shownFee"));
+        if (cmd.type === "cancel" && before?.type === "errand" && before.status === "matched" && Number.isSafeInteger(shownFee)) {
+          if (cancelSplit(before, Date.now()).helperFee > shownFee) return { error: t("deal.cancelFeeChanged") };
+        }
         const r = await runCommand(db, dealId, cmd, viewer.actor);
         // helper standards: the late helper was replaced (or the customer cancelled because of it)
         if (before?.type === "errand" && before.helperId && r.events.some((e) => e.code === "helper_no_show")) {

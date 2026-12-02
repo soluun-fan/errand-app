@@ -967,6 +967,7 @@ export const en = {
     cancelFeeKeptBody:
       "{fee} goes to {helper} for their time. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
     cancelUnpaidBody: "Nothing has been charged, so nothing to refund.",
+    cancelFeeChanged: "The helper is now on the way, so the trip fee applies. Look at the new amounts and cancel again if you still want to.",
     cancelNoTripBody: "{helper} isn't on the way yet, so there's no trip fee. {refund} is refunded to you.",
     cancelNoTripKeptBody:
       "{helper} isn't on the way yet, so there's no trip fee. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",

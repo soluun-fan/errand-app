@@ -178,7 +178,7 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
           <ConfirmSheet
             key="cancel"
             action={p.action}
-            fields={{ ...fields, intent: "cancel" }}
+            fields={{ ...fields, intent: "cancel", shownFee: String(cancel.helperFee) }}
             trigger={t("deal.cancel")}
             triggerClass={btn.textDanger}
             title={t("deal.cancelFeeTitle")}

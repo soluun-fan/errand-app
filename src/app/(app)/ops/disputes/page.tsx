@@ -40,7 +40,7 @@ export default async function OpsDisputesPage() {
       {disputes.length === 0 && <p className="text-body text-ink-2">{t("opsDisputes.none")}</p>}
       {disputes.map(({ deal, customerName, helperName, reason, note: customerNote, openedAt, messages }) => {
         const overdue = openedAt > 0 && now - openedAt > DAY_MS;
-        // a split (2026-12-02): part of the helper's fee back to the customer, in quarters
+        // a split (2026-12-02): part of the helper's fee back to the customer, in quarters rounded to 100₮
         const feeNet = errandSplit({
           fee: deal.fee,
           itemBudget: deal.itemBudget,
@@ -49,7 +49,7 @@ export default async function OpsDisputesPage() {
           commissionBps: deal.commissionBps,
         }).helperFeeNet;
         const presets = [25, 50, 75]
-          .map((pct) => ({ pct, amount: Math.round((feeNet * pct) / 100) }))
+          .map((pct) => ({ pct, amount: Math.round((feeNet * pct) / 10_000) * 100 }))
           .filter((x) => x.amount > 0 && x.amount < feeNet);
         const canSplit = deal.payMode !== "direct" && presets.length > 0;
         const replyUntil = disputeReplyUntil(deal);
