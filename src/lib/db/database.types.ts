@@ -2180,13 +2180,13 @@ export type Database = {
           absent_grace_minutes: number;
           max_delay_minutes: number;
           top_up_wait_minutes: number;
-          cancel_fee_en_route_minutes: number;
-          check_remind_minutes: number;
-          dispute_reply_hours: number;
           arrive_prep_minutes: number;
           arrive_max_minutes: number;
           max_customer_delay_minutes: number;
           late_warn_minutes: number;
+          cancel_fee_en_route_minutes: number;
+          check_remind_minutes: number;
+          dispute_reply_hours: number;
         };
         Insert: {
           id?: boolean;
@@ -2238,13 +2238,13 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
-          cancel_fee_en_route_minutes?: number;
-          check_remind_minutes?: number;
-          dispute_reply_hours?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
           late_warn_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
+          dispute_reply_hours?: number;
         };
         Update: {
           id?: boolean;
@@ -2296,13 +2296,13 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
-          cancel_fee_en_route_minutes?: number;
-          check_remind_minutes?: number;
-          dispute_reply_hours?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
           late_warn_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
+          dispute_reply_hours?: number;
         };
         Relationships: [
           {
@@ -3712,6 +3712,16 @@ export type Database = {
         };
         Returns: string;
       };
+      claim_dispatch_wave: {
+        Args: {
+          p_deal_id: string | null;
+          p_expected_wave: number | null;
+          p_next_wave: number | null;
+          p_started_at: string | null;
+          p_added: number | null;
+        };
+        Returns: boolean;
+      };
       configure_scheduler: {
         Args: {
           p_url: string | null;
@@ -3773,16 +3783,6 @@ export type Database = {
           p_phone: string | null;
         };
         Returns: string;
-      };
-      claim_dispatch_wave: {
-        Args: {
-          p_deal_id: string;
-          p_expected_wave: number;
-          p_next_wave: number;
-          p_started_at: string;
-          p_added: number;
-        };
-        Returns: boolean;
       };
       dispatch_candidates: {
         Args: {
