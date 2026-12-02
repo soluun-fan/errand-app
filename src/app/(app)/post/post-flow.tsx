@@ -33,6 +33,7 @@ import {
 import { JOB_VARIETIES } from "@/lib/engine/job-varieties";
 import { fmtMoney, parseUbLocal } from "@/lib/format";
 import { titleFromBrief } from "@/lib/task-brief";
+import { restrictedItem } from "@/lib/restricted-items";
 import { ArrowLeft, ChevronDown, Info, Lock, MapPin, PencilLine, Sparkles, User, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -259,6 +260,7 @@ export function PostFlow({
   const total = fee + heldItems + serviceFee;
   const savedMatch = saved.find((a) => a.address === d.address.trim());
   const brief = d.description;
+  const restricted = restrictedItem(brief);
   const title = d.customTitle && d.title.trim() ? d.title : titleFromBrief(brief, cfg.titleMax);
   const arrivalSummary = [
     d.entrance && t("details.entrance", { v: d.entrance }),
@@ -453,6 +455,8 @@ export function PostFlow({
             onChange={(description) => setD((x) => ({ ...x, description, ...(!x.customTitle ? { title: "" } : {}) }))}
             onTitleChange={(title) => setD((x) => ({ ...x, title, customTitle: true }))}
           />
+          {/* the terms don't allow buying these for others: say so while they type, never block (2026-12-02) */}
+          {restricted && <Note tone="warn">{t(`post.restricted.${restricted}`)}</Note>}
           <fieldset>
             <legend className="mb-2 text-small font-semibold">{t("varietyLabel")}</legend>
             <div className="flex flex-wrap gap-2">

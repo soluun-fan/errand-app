@@ -2,7 +2,9 @@ import "server-only";
 import type { T } from "@/i18n";
 import { fmtMoney } from "@/lib/format";
 import { feeDescription } from "@/lib/fee-text";
-import { getPricing } from "@/lib/pricing";
+import { lowestMinFee } from "@/lib/engine";
+import { liveCategories } from "@/lib/orgs";
+import { getPricing, pricingConfig } from "@/lib/pricing";
 import { getRules } from "@/lib/rules";
 
 /**
@@ -10,11 +12,12 @@ import { getRules } from "@/lib/rules";
  * app actually does (every amount is an Ops setting).
  */
 export async function legalParams(t: T): Promise<Record<string, string | number>> {
-  const [p, r] = await Promise.all([getPricing(), getRules()]);
+  const [p, r, cfg, live] = await Promise.all([getPricing(), getRules(), pricingConfig(), liveCategories()]);
   const tiers = feeDescription(p, t, "; ");
   return {
     tiers,
-    minPrice: fmtMoney(p.baseFee),
+    // the cheapest floor among the kinds open today (shopping 3,000₮), not the general base price
+    minPrice: fmtMoney(lowestMinFee(live, cfg)),
     maxJob: fmtMoney(p.maxJobTotal),
     freeTasks: p.freeOpenTasks,
     extraFee: fmtMoney(p.extraTaskFee),

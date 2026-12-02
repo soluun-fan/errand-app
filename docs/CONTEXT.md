@@ -174,7 +174,7 @@ Supabase Postgres: RLS (clients read only, own rows) · all writes via service r
 - `schedule.ts`: `dueCommand` / `runDue` (expiry, payment lapse, auto-release).
 - `config.ts`: all numbers (pricing defaults; live values come from `pricing_settings` via `lib/pricing.ts`).
   - Pricing: build-up `quoteFee` (base 5,000 ≈ 30 min/1 km; +3,000 per 30 min, +1,500/km, heavy +3,000, stairs +1,500/floor, tools +2,000, night +1,000, 2nd person = labour again). The customer can set −20%…+30%; a helper's counter is ≤ +30%. Helpers keep 100%; the customer pays a flat service fee (500–3,000 by price step). Cancel fee 3,000.
-  - Time windows: 24 h check window; 30 min no-helper deadline; 10 min to pay; instant requests lapse after 15 min; auto-pick after 3 min.
+  - Time windows: 3 h check window (`platform_rules.check_hours`; 72 h for plumbing and electrical via `category_settings.check_hours`); 30 min no-helper deadline; 10 min to pay; instant requests lapse after 15 min; auto-pick after 3 min.
 - Fee terms are **snapshotted** onto each deal at creation.
 
 ---
@@ -197,8 +197,8 @@ post (free; system price; optional map pin; optional "Choose for me")
   in_progress ── `record_receipt` (if buying items), `record_handover` (photo proof)
      │   receipt > budget → topUp pending → customer approves (2nd held payment via provider) or declines (items returned)
      ▼  helper `finish` (needs handover proof, plus a receipt if there is an item budget)
-  check (24 h) ── customer `confirm` → released │ `dispute` → disputed → Ops `resolve` (release | refund)
-     ▼  no action in 24 h → system `auto_release`
+  check (3 h) ── customer `confirm` → released │ `dispute` → disputed → Ops `resolve` (release | refund)
+     ▼  no action in 3 h → system `auto_release`
   released  → split: helper gets fee − 10% + items spent; customer gets unspent budget back; platform gets service fee + commission
 ```
 
@@ -336,11 +336,11 @@ Migrations, in order:
 - Dev gallery.
 
 **Not built yet** (rough priority):
-1. **TURN relay before enabling calls:** configure Cloudflare TURN or a coturn relay, then set `CALLS_ENABLED=true`. Calls are relay-only and fail closed if relay setup fails.
+1. **Switch calls on:** Cloudflare TURN is built (`lib/calls.ts`); set `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN`, `CALLS_ENABLED=true` and test on mobile data (`docs/deploy.md` "Calls").
 2. **AI proof checks (deferred, optional):** read receipt totals and judge "does this show the job done?". The owner doesn't want new keys, so options are a hosted vision API later, or open-source models (PaddleOCR, an open vision model) on our own server. Results go in `proofs.ai` as flags only; Ops decides.
 3. **Two-way ratings** (helpers rate customers; each side's rating hidden until both submit).
 4. **SafePay screens** (the engine exists).
-5. **Ops panel:** disputes, helper approval/KYC (ДАН), payouts.
+5. **Ops panel:** built (disputes, helper review, withdrawals, payments, rules, content, safety, incidents). Not yet: ДАН identity check, automatic bank payouts (Golomt).
 6. **Deploy on Vercel** following `docs/deploy.md` (prepared: Seoul region, `TEST_PHONES` login lock, security headers, manifest and icons, `npm run check:deploy`), then `npm run scheduler:configure -- https://<domain>`.
 7. **Real QPay / bank adapters** behind `PaymentProvider`, with webhook verification.
 8. **Supabase Realtime** to replace polling.
@@ -362,7 +362,7 @@ Migrations, in order:
 
 - **Dispatch races:** two concurrent `runDispatch` calls can send a wave early. Duplicate offers are blocked by the primary key, but the wave/state upsert isn't compare-and-swap. A `dispatch_state` version or row lock would fix it.
 - **Cross-deal invariants:** the 3-open-requests limit and `releaseOtherCommitments` are still best effort in app code. Since 2026-11-22 the database refuses a second booking that raced (`helper_single_booking` trigger, per-helper advisory lock, PT410): a helper can't be paid on a task if they were booked on another active task after being chosen there. A refused wire.mn payment is refunded in full (`settle_wire_payment` → `refunded_busy`) and the helper steps back so the task reopens (`stepBackBusyHelper`). Migration `20261122000000_helper_double_booking.sql`.
-- **Payment lapse versus a late webhook:** if the bank confirms after a match lapsed, `confirm_payment` throws. The provider adapter must then refund. That path is documented but not implemented, because the mock can't produce it.
+- **Payment lapse versus a late webhook:** built. A payment after the window closed is refunded automatically (`settle_wire_payment` → `provider_refunds`, retried by `sweepRefunds`, then shown in Ops).
 - **Web geolocation limits:** background tracking stops when the screen locks. Reliable live tracking and push on iOS need a PWA install or a native app.
 - Private Vercel testing can skip helper ID and payout-bank collection with `UNVERIFIED_HELPERS_TEST_MODE=true`; any verified Mongolian phone can opt into helper work. Never use this mode for public launch.
 - **Privacy:**

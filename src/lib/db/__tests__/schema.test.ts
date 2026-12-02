@@ -1037,7 +1037,10 @@ describe("listings and direct requests (20261116040000)", () => {
     const { guessCategory } = await import("@/lib/category-guess");
     expect(guessCategory("Буйдан зөөх", byCat)).toBe("carry");
     expect(guessCategory("Бичиг баримт хүргэх", byCat)).toBe("deliver");
-    expect(guessCategory("эм авах", byCat)).toBe("shop");
+    // medicine can't be bought through the app: no guess, and no pharmacy quick start (20261202010000)
+    expect(guessCategory("эм авах", byCat)).toBeNull();
+    const pharmacy = await scalar<number>(db, `select count(*)::int as v from public.quick_starts where active and title_en ilike '%pharmacy%'`);
+    expect(pharmacy).toBe(0);
 
     const month = await sqlError(db.query(`insert into public.quick_starts (kind, category, title_mn, title_en, months) values ('seasonal', 'shop', 'Тест', 'Test', '{13}')`));
     expect(month.message).toMatch(/quick_starts_months_check/);

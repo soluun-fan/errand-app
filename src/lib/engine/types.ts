@@ -290,7 +290,7 @@ export interface ErrandDeal extends DealBase {
   absentAt?: number | null;
   /**
    * How money moves (owner, 2026-11-18): "held" — the whole amount is held until the customer
-   * confirms (escrow); "direct" — only our service fee goes through the payment provider and the
+   * confirms (we are the seller of the service, not an escrow); "direct" — only our service fee goes through the payment provider and the
    * customer pays the helper themselves after the job. Fixed at posting.
    */
   payMode: PayMode;

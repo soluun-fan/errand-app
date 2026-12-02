@@ -8,7 +8,7 @@ export const en = {
     title: "Organisation",
     newTitle: "Register an organisation",
     newIntro:
-      "Add your organisation, registration document and bank account. Ops checks them before its helpers can accept specialised jobs.",
+      "Add your organisation, registration document and bank account. Our team checks them before its helpers can accept specialised jobs.",
     name: "Organisation name",
     namePh: "Registered legal name",
     regNumber: "Registration number",
@@ -26,7 +26,7 @@ export const en = {
     careNote:
       "Care services are paused during launch. Do not start new care clearances; any future launch needs a separate legal and safety review.",
     doc: "Registration certificate",
-    docHelp: "Photo or PDF, up to 10 MB. Only Ops can view it.",
+    docHelp: "Photo or PDF, up to 10 MB. Only our team can view it.",
     payout: "Organisation bank account",
     holder: "Account holder (registered organisation)",
     consent: "I am authorised to represent this organisation. It is responsible for its workers and receives payment for their jobs.",
@@ -724,7 +724,7 @@ export const en = {
     // tap-to-fill phrases under the description (PleaseHelp-style, 2026-11-26)
     startersLabel: "Fill in with one tap",
     starters: {
-      shop: { a: "Bring groceries from Nomin supermarket", b: "Pick up medicine from the pharmacy" },
+      shop: { a: "Bring groceries from Nomin supermarket", b: "Buy bread and milk from the corner shop" },
       carry: { a: "Carry a washing machine up to the 5th floor", b: "Help move a sofa and load it into a car" },
       queue: { a: "Queue for me at the passport office", b: "Get me a number at the hospital" },
       deliver: { a: "Deliver some documents", b: "Collect a parcel and bring it home" },
@@ -830,6 +830,11 @@ export const en = {
     firstTaskFree: "Service fee — free on your first task",
     extraTaskFee: "More active tasks (your {n}th)",
     extraTaskNote: "You already have {n} active tasks. The first {free} are at the normal fee; each one more adds {amount}.",
+    restricted: {
+      medicine: "Helpers can't buy medicine for others. Please go to the pharmacy yourself, or ask someone you know.",
+      alcohol: "Helpers can't buy alcohol for others. Please remove it from the task.",
+      tobacco: "Helpers can't buy cigarettes or tobacco for others. Please remove it from the task.",
+    },
     title: "Post a task",
     stepOf: "{n} / {total}",
     steps: {
@@ -929,7 +934,7 @@ export const en = {
       matched: "{helper} is coming. We pay them only after you confirm.",
       in_progress: "{helper} is working on it.",
       check: "{helper} marked it done. Check the work.",
-      disputed: "Ops reviews within 24 h. Nobody is paid until then.",
+      disputed: "Our team reviews within 24 h. Nobody is paid until then.",
       released: "Done. Payment to {helper} is approved; the bank transfer is handled separately.",
       releasedRefund: "Done · unused budget refund: {amount}",
       refunded: "Refunded {amount}",
@@ -1004,7 +1009,7 @@ export const en = {
     note: "Tell us what happened",
     notePh: "At least 20 characters",
     noteShort: "Please write at least 20 characters",
-    what: "Nobody is paid until it's settled. Ops reviews within 24 h. Both sides can add evidence.",
+    what: "Nobody is paid until it's settled. Our team reviews within 24 h. Both sides can add evidence.",
     submit: "Report problem",
   },
   rating: {
@@ -1033,7 +1038,7 @@ export const en = {
     invite_opened: "Opened to all helpers",
     posted: "Task posted · {amount} to pay",
     paid: "{amount} paid",
-    helpers_notified_now: "Nearby helpers notified · first to accept gets it",
+    helpers_notified_now: "Nearby helpers notified · they can offer to help now",
     helpers_notified_schedule: "Nearby helpers notified · they can apply",
     accepted: "{name} accepted",
     applied: "{name} applied",
@@ -1081,8 +1086,8 @@ export const en = {
     expired: "No helper in time · full refund",
     payment_expired: "Not paid in time · task closed",
     disputed: "Problem reported: {reason} · release paused",
-    dispute_resolved_refund: "Ops decision: refund",
-    dispute_resolved_release: "Ops decision: release to the helper",
+    dispute_resolved_refund: "Our team's decision: refund",
+    dispute_resolved_release: "Our team's decision: release to the helper",
     rated: "You rated the helper {stars}★",
   },
   verifyRecipient: {
@@ -1426,7 +1431,7 @@ export const en = {
     noItems: "No purchase needed",
     itemsUpTo: "Up to {amount}",
     itemsHow:
-      "You pay for the items first. The customer's money is held by us; after they confirm you get the receipt amount back with your fee.",
+      "You pay for the items first. The customer has already paid us for the items; after they confirm you get the receipt amount back with your fee.",
     customerPaysShop: "The customer pays the shop",
     customerPaysShopHow: "You pay nothing. At the till, send the shop's QR code in the chat.",
     nowFor: "Now · about {dur}",
@@ -1468,7 +1473,7 @@ export const en = {
     finishSlide: "Slide to finish",
     remove: "Remove",
     removeTitle: "Remove this photo?",
-    removeBody: "The customer won't see it any more. Take a new one if needed. (It stays on record for Ops in case of a dispute.)",
+    removeBody: "The customer won't see it any more. Take a new one if needed. (It stays on record for our team in case of a dispute.)",
     removedTag: "Removed by the helper",
     title: "Proof",
     receiptTitle: "Receipt photo",
@@ -1965,13 +1970,13 @@ export const en = {
     chooseCounter: "{name} asks {amount} instead of your {posted}.",
   },
   direct: {
-    disputeWhat: "Ops reviews within 24 h; both sides can add evidence. Our service fee is refunded if the job wasn't done.",
+    disputeWhat: "Our team reviews within 24 h; both sides can add evidence. Our service fee is refunded if the job wasn't done.",
     itemsRule: "The helper pays for the items and you repay them by the receipt at handover.",
     priceNote: "If you accept, the price becomes {amount}. The customer pays the helper directly, so nothing more is charged in the app.",
     line: {
       awaiting: "{helper} accepted! Pay our {fee} service fee within {time} to confirm. You pay {helper} directly after the job.",
       matched: "{helper} is coming. You'll pay {helper} directly once the job is done.",
-      disputed: "Ops reviews within 24 h. Our service fee stays on hold until then.",
+      disputed: "Our team reviews within 24 h. Our service fee stays on hold until then.",
       released: "Done. If you haven't yet, pay {helper} directly (details below).",
       refunded: "Our {amount} service fee was refunded",
       cancelledKept: "Cancelled after choosing a helper · our {fee} service fee isn't refunded",
@@ -2000,7 +2005,7 @@ export const en = {
       paid: "I've paid",
       paidDone: "You marked it paid. Waiting for the helper to confirm.",
       received: "{name} confirmed they received it ✓",
-      reported: "{name} says they haven't been paid. Please pay now; Ops has been told.",
+      reported: "{name} says they haven't been paid. Please pay now; our team has been told.",
     },
     helper: {
       itemsHow: "You pay for them; the customer repays you by the receipt",
@@ -2013,12 +2018,12 @@ export const en = {
       notPaid: "Not paid",
       notPaidTitle: "Report that you weren't paid?",
       notPaidBody:
-        "Ops will contact the customer, and they can't post new tasks until it's settled. Report only after waiting a reasonable time.",
-      reported: "Reported. Ops will follow up.",
+        "Our team will contact the customer, and they can't post new tasks until it's settled. Report only after waiting a reasonable time.",
+      reported: "Reported. Our team will follow up.",
     },
   },
   directPay: {
-    blockedPosting: "A helper reported they weren't paid for one of your jobs. Please settle it first; Ops will contact you.",
+    blockedPosting: "A helper reported they weren't paid for one of your jobs. Please settle it first; our team will contact you.",
   },
   shopPay: {
     trigger: "Have the customer pay the shop",
@@ -2032,7 +2037,7 @@ export const en = {
   },
   opsDisputes: {
     title: "Disputes",
-    help: "Tasks where the customer reported a problem. The money stays with us until you decide. Read the reason, the note and the chat, then pay the helper or refund the customer. Older than 24 h shows in red.",
+    help: "Tasks where the customer reported a problem. Nothing is paid out until you decide. Read the reason, the note and the chat, then pay the helper or refund the customer. Older than 24 h shows in red.",
     none: "No disputes waiting for a decision.",
     opened: "Opened: {when}",
     customer: "Customer",
@@ -2383,7 +2388,7 @@ export const en = {
     unpaidOpsTitle: "Helper not paid",
     unpaidOpsBody: "{title}: {amount}. Please contact the customer.",
     unpaidCustomerTitle: "The helper hasn't been paid",
-    unpaidCustomerBody: "{title}: please pay {amount} now. Ops will contact you.",
+    unpaidCustomerBody: "{title}: please pay {amount} now. Our team will contact you.",
     careLowRatingTitle: "Care job rated {stars}★",
     careLowRatingBody: "{title}: please look into it.",
     backedOutTitle: "{name} backed out",
@@ -2505,7 +2510,7 @@ export const en = {
     sPlaceB:
       "Before a helper is chosen they see only an area of about 300 m — no street, entrance or door. The exact place appears only for the chosen helper. Once work starts, the helper can choose to share their live location with you and stop at any time.",
     sTalkT: "Talk without sharing your number",
-    sTalkB: "Chat and calls happen inside the task. Phone numbers are never shown, and numbers or links typed in chat are hidden.",
+    sTalkB: "Chat and calls happen inside the task. We never show your phone number, and numbers or links typed in chat are hidden. You may choose to share your own number with the person on your current task; it stops showing when the task ends.",
     sHelpT: "Help in an emergency",
     sHelpB:
       "The SOS button on an active task alerts our team with your position (the other person isn't told) and shows the police (102) and ambulance (103) numbers. You can report a problem at any time.",
@@ -2521,7 +2526,7 @@ export const en = {
       "To match tasks with nearby helpers, take our service fee and refund it when a job doesn't happen, keep everyone safe and resolve problems. We don't sell your data and we don't use it for advertising.",
     pWhoT: "Who sees what",
     pWhoB:
-      "The other person on a task sees what they need for that task (exact address only after matching; never your phone number). Our operations team sees data only to handle payments, safety reports and disputes; their actions are logged. Public on purpose: helpers' profiles and reviews (reviewer's name hidden), photos you add to a review, and a helper's job photos you agree to show — with the kind of job only, never your address or name. You can remove them any time from the task. Map place search sends only the words you type to Photon (komoot), an OpenStreetMap search service; never your position.",
+      "The other person on a task sees what they need for that task (exact address only after matching; your phone number only if you choose to share it during a live task). Our operations team sees data only to handle payments, safety reports and disputes; their actions are logged. Public on purpose: helpers' profiles and reviews (reviewer's name hidden), photos you add to a review, and a helper's job photos you agree to show — with the kind of job only, never your address or name. You can remove them any time from the task. Map place search sends only the words you type to Photon (komoot), an OpenStreetMap search service; never your position.",
     pKeepT: "How long we keep it",
     pKeepB:
       "When identity review is used (helpers, and customers who verify for jobs in their home), the ID images and date of birth supplied are deleted 30 days after the verification decision. We keep only the age range (e.g. 30–39); a helper's is shown to customers only if they switch it on. Registration stores only that you confirmed you are 18 or older, not your date of birth. Positions in safety reports: deleted 30 days after the report is resolved. A helper's location during a job: shown live to that task's customer, and the route is kept {routeDays} days for disputes, then deleted. Chats: deleted after the task's retention period. Payment and task records: kept as the law requires. When you close your account, your name, bank account, saved places, devices and public photos are removed; the records the law requires stay without your name.",
@@ -2766,7 +2771,7 @@ export const en = {
     sub: "Helpers work from their phone with notifications and location on — so you can receive nearby job offers.",
     phone: "Use your phone",
     phoneOk: "This is a phone ✓",
-    computerOk: "Ops allowed you to work from a computer ✓",
+    computerOk: "Our team allowed you to work from a computer ✓",
     phoneBody: "Open {app} on your phone to work (the same account). A computer can only browse jobs.",
     install: "Add {app} to your Home Screen",
     installOk: "Opened from the Home Screen ✓",
@@ -3039,7 +3044,7 @@ export const en = {
       },
       conduct: {
         t: "Respect and safety",
-        b: "Treat helpers with respect. Keep contact in the app: chat and calls are inside the task and phone numbers are never shown. Don't ask a helper to do something unsafe or outside the task. In an emergency use SOS on the task — it alerts our team and shows 102 / 103. Ratings and reviews must be honest; your review is public with your name hidden.",
+        b: "Treat helpers with respect. Keep contact in the app: chat and calls are inside the task, and we never show phone numbers (you may share your own number on a live task if you choose). Don't ask a helper to do something unsafe or outside the task. In an emergency use SOS on the task — it alerts our team and shows 102 / 103. Ratings and reviews must be honest; your review is public with your name hidden.",
       },
       liability: {
         t: "Our responsibility",
