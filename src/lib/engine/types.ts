@@ -169,6 +169,11 @@ export interface TaskRules {
   keepFeeOnCancel?: number;
   /** A request to pay extra for items over budget lapses after this long without an answer. */
   topUpWaitMinutes?: number;
+  /**
+   * Set (2026-12-02): the customer's cancel fee applies only once the helper tapped "on my way" and has
+   * been on the way this many minutes. Absent on older tasks: the fee applied from payment.
+   */
+  cancelFeeEnRouteMinutes?: number;
 }
 
 export const DEFAULT_DETAILS: ErrandDetails = {

@@ -2171,6 +2171,7 @@ export type Database = {
           absent_grace_minutes: number;
           max_delay_minutes: number;
           top_up_wait_minutes: number;
+          cancel_fee_en_route_minutes: number;
           arrive_prep_minutes: number;
           arrive_max_minutes: number;
           max_customer_delay_minutes: number;
@@ -2226,6 +2227,7 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
@@ -2281,6 +2283,7 @@ export type Database = {
           absent_grace_minutes?: number;
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
+          cancel_fee_en_route_minutes?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;

@@ -49,6 +49,8 @@ describe("specialized work", () => {
     w.advance(11 / 60); w.tick();
     expect((w.get(id) as ErrandDeal).payeeOrgId).toBeNull();
     choose(w, id); w.pay(id);
+    w.do(id, { type: "on_my_way" }, worker("cleaning"));
+    w.advance(10 / 60);
     w.do(id, { type: "cancel" }, customer());
     expect(w.bal("payable:org1")).toBe(w.cfg.cancelFee);
     expect(w.bal("payable:h1")).toBe(0);

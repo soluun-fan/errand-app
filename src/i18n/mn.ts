@@ -979,6 +979,9 @@ export const mn: Messages = {
     cancelFeeKeptBody:
       "{fee} {helper}-д цаг заваа зарцуулсны төлөө очно. Төлбөр аль хэдийн хийгдсэн тул {kept} үйлчилгээний хураамж буцахгүй. {refund} танд буцна.",
     cancelUnpaidBody: "Төлбөр аваагүй тул буцаах зүйлгүй.",
+    cancelNoTripBody: "{helper} замд гараагүй байгаа тул замын хөлс төлөхгүй. {refund} танд буцна.",
+    cancelNoTripKeptBody:
+      "{helper} замд гараагүй байгаа тул замын хөлс төлөхгүй. Төлбөр аль хэдийн хийгдсэн тул {kept} үйлчилгээний хураамж буцахгүй. {refund} танд буцна.",
     discard: "Даалгаврыг устгах",
     keep: "Үлдээх",
     autoConfirm: "{time}-ийн дараа автоматаар баталгаажна",
@@ -2256,6 +2259,7 @@ export const mn: Messages = {
       lateWarnMinutes: "Ирэх хугацаанаас өмнө туслагчид сануулах",
       absentGraceMinutes: '"Байхгүй байна"-д хариулах хугацаа',
       topUpWaitMinutes: "Төсвөөс илүү гарсан дүнд хариулах хугацаа",
+      cancelFeeEnRouteMinutes: "Туслагч замд гарснаас хойш цуцлахад замын хөлс төлөх хугацаа",
       settleHours: "Хариугүй буцаалтын санал Ops-д шилжих",
     },
     u: { mnt: "₮", times: "удаа", min: "мин", h: "цаг", days: "хоног", sec: "сек", people: "хүн", hour: ":00", m: "м" },

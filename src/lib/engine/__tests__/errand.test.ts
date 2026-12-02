@@ -360,11 +360,41 @@ describe("cancellation", () => {
     expect(w.ledger).toEqual([]);
   });
 
-  it("after match, before start: ₮3,000 to the helper, our service fee kept, the rest refunded", () => {
+  it("paid but the helper not on the way yet: no trip fee, our service fee kept, the rest refunded (2026-12-02)", () => {
     const w = new World();
     const id = w.post({ fee: 10000 });
     w.do(id, { type: "accept" }, h1);
     w.pay(id);
+    const fee = (w.get(id) as ErrandDeal).serviceFee;
+    const t = w.do(id, { type: "cancel" }, c1);
+    expect(w.get(id).status).toBe("cancelled");
+    expect(w.bal(payable("h1"))).toBe(0);
+    expect(w.bal("platform")).toBe(fee);
+    expect(w.bal(ext("c1"))).toBe(-fee);
+    expect(t.events.map((e) => e.code)).not.toContain("cancel_fee_paid");
+  });
+
+  it("tapping \"on my way\" right after payment doesn't lock the trip fee in: it needs a few minutes on the way", () => {
+    const w = new World();
+    const id = w.post({ fee: 10000 });
+    w.do(id, { type: "accept" }, h1);
+    w.pay(id);
+    w.do(id, { type: "on_my_way" }, h1);
+    const minutes = (w.get(id) as ErrandDeal).details.rules?.cancelFeeEnRouteMinutes ?? 0;
+    expect(minutes).toBeGreaterThan(0);
+    w.now += minutes * MINUTE_MS - 1;
+    expect(cancelSplit(w.get(id) as ErrandDeal, w.now).helperFee).toBe(0);
+    w.now += 1;
+    expect(cancelSplit(w.get(id) as ErrandDeal, w.now).helperFee).toBe(3000);
+  });
+
+  it("after the helper has been on the way: ₮3,000 to the helper, our service fee kept, the rest refunded", () => {
+    const w = new World();
+    const id = w.post({ fee: 10000 });
+    w.do(id, { type: "accept" }, h1);
+    w.pay(id);
+    w.do(id, { type: "on_my_way" }, h1);
+    w.now += ((w.get(id) as ErrandDeal).details.rules?.cancelFeeEnRouteMinutes ?? 0) * MINUTE_MS;
     const fee = (w.get(id) as ErrandDeal).serviceFee;
     expect(fee).toBeGreaterThan(0);
     const t = w.do(id, { type: "cancel" }, c1);
@@ -380,6 +410,7 @@ describe("cancellation", () => {
     const id = w.post({ fee: 10000 });
     const d = w.get(id) as ErrandDeal;
     delete d.details.rules?.keepFeeOnCancel; // as stored by tasks posted before 2026-11-27
+    delete d.details.rules?.cancelFeeEnRouteMinutes; // …and before 2026-12-02: the trip fee from payment
     w.do(id, { type: "accept" }, h1);
     w.pay(id);
     w.do(id, { type: "cancel" }, c1);

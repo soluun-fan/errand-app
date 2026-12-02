@@ -183,14 +183,19 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
             triggerClass={btn.textDanger}
             title={t("deal.cancelFeeTitle")}
             body={
-              cancel.kept > 0
-                ? t("deal.cancelFeeKeptBody", {
-                    fee: fmtMoney(cancel.helperFee),
-                    helper: helperName,
-                    kept: fmtMoney(cancel.kept),
-                    refund: fmtMoney(cancel.refund),
-                  })
-                : t("deal.cancelFeeBody", { fee: fmtMoney(cancel.helperFee), helper: helperName, refund: fmtMoney(cancel.refund) })
+              // not on the way yet (2026-12-02): no trip fee for the helper
+              cancel.helperFee === 0
+                ? cancel.kept > 0
+                  ? t("deal.cancelNoTripKeptBody", { helper: helperName, kept: fmtMoney(cancel.kept), refund: fmtMoney(cancel.refund) })
+                  : t("deal.cancelNoTripBody", { helper: helperName, refund: fmtMoney(cancel.refund) })
+                : cancel.kept > 0
+                  ? t("deal.cancelFeeKeptBody", {
+                      fee: fmtMoney(cancel.helperFee),
+                      helper: helperName,
+                      kept: fmtMoney(cancel.kept),
+                      refund: fmtMoney(cancel.refund),
+                    })
+                  : t("deal.cancelFeeBody", { fee: fmtMoney(cancel.helperFee), helper: helperName, refund: fmtMoney(cancel.refund) })
             }
             confirmLabel={t("deal.cancel")}
             confirmClass={btn.danger}

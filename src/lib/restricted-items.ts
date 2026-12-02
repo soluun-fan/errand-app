@@ -13,11 +13,15 @@ const WORDS: Record<RestrictedKind, readonly string[]> = {
 };
 
 export function restrictedItem(text: string | null | undefined): RestrictedKind | null {
-  const s = (text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const s = (text ?? "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
   if (!s) return null;
   const words = s.split(" ");
   const padded = ` ${s} `;
-  const hit = (w: string) => (w.includes(" ") ? padded.includes(` ${w}`) : w.length <= 2 ? words.includes(w) : words.some((x) => x.startsWith(w)));
+  const hit = (w: string) =>
+    w.includes(" ") ? padded.includes(` ${w}`) : w.length <= 2 ? words.includes(w) : words.some((x) => x.startsWith(w));
   for (const kind of ["medicine", "alcohol", "tobacco"] as const) if (WORDS[kind].some(hit)) return kind;
   return null;
 }

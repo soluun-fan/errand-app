@@ -377,6 +377,7 @@ const RULE_RANGES: Record<Exclude<keyof PlatformRules, "dispatchWaves" | "payMod
   settleHours: [1, 168],
   absentGraceMinutes: [3, 60],
   topUpWaitMinutes: [5, 240],
+  cancelFeeEnRouteMinutes: [0, 60],
   maxDelayMinutes: [0, 120],
   arrivePrepMinutes: [0, 120],
   arriveMaxMinutes: [10, 240],

@@ -967,6 +967,9 @@ export const en = {
     cancelFeeKeptBody:
       "{fee} goes to {helper} for their time. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
     cancelUnpaidBody: "Nothing has been charged, so nothing to refund.",
+    cancelNoTripBody: "{helper} isn't on the way yet, so there's no trip fee. {refund} is refunded to you.",
+    cancelNoTripKeptBody:
+      "{helper} isn't on the way yet, so there's no trip fee. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
     discard: "Discard task",
     keep: "Keep the task",
     autoConfirm: "Auto-confirms in {time}",
@@ -2237,6 +2240,7 @@ export const en = {
       lateWarnMinutes: "Warn the helper this long before arrive-by",
       absentGraceMinutes: 'Customer must answer "not here" within',
       topUpWaitMinutes: "Customer must answer an over-budget receipt within",
+      cancelFeeEnRouteMinutes: "Customer pays the trip fee on cancel once the helper has been on the way",
       settleHours: "Unanswered refund offer goes to Ops after",
     },
     u: { mnt: "₮", times: "times", min: "min", h: "h", days: "days", sec: "sec", people: "people", hour: ":00", m: "m" },

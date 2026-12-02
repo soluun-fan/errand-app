@@ -600,3 +600,10 @@ Owner: "it should be double the travel price, but as suggestion, the user decide
 - The return leg in our suggested price = the way-there distance line again (`round_trip_bps`, 100%) — a 4 km trip: 4,500₮ there, 4,500₮ back. Within the first (included) km there is no travel to double.
 - The minimum price covers the way there only; the customer may post a round trip below our suggestion, down to that minimum. Helpers see it's a round trip and decide whether to take it.
 - Same spirit as the job-length change the same day: we suggest, the person names the price, the other side agrees.
+
+## 2026-12-02 — Cancel fee only once the helper is on the way
+Owner: "yes on cancel fee" (research doc, matching Taskrabbit/Airtasker: the customer pays only once the helper has spent real effort). The terms always said so; the engine charged the 3,000₮ trip fee from payment.
+- `cancelSplit()`: the trip fee goes to the helper only after they tapped "on my way" and have been on the way `platform_rules.cancel_fee_en_route_minutes` (5; Ops → Rules), so tapping it right after payment doesn't lock the fee in. Before that: no trip fee.
+- Our service fee is still kept once paid (2026-11-27 decision unchanged); the cancel sheet says which case applies.
+- Snapshot `details.rules.cancelFeeEnRouteMinutes` at posting; tasks posted before keep the trip fee from payment.
+- Free cases unchanged (helper late, asked for more time, before paying). `absent_cancel` (helper at the place, customer gone) still pays the trip.

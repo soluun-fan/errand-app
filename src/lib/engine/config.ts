@@ -176,6 +176,8 @@ export interface EngineConfig {
   absentGraceMinutes: number;
   /** Unanswered extra-money request for items over budget: lapses after this long (2026-11-27). */
   topUpWaitMinutes: number;
+  /** The customer's cancel fee applies only once the helper has been on the way this long (2026-12-02). */
+  cancelFeeEnRouteMinutes: number;
   maxDelayMinutes: number;
   /** Arrive-by from distance: getting-ready minutes before travel (Ops: platform_rules.arrive_prep_minutes). */
   arrivePrepMinutes: number;
@@ -262,6 +264,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
   settleHours: 24,
   absentGraceMinutes: 10,
   topUpWaitMinutes: 30,
+  cancelFeeEnRouteMinutes: 5,
   maxDelayMinutes: 30,
   arrivePrepMinutes: 15,
   arriveMaxMinutes: 90,

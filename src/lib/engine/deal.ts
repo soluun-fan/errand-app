@@ -364,6 +364,7 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
     maxCustomerDelayMinutes: cfg.maxCustomerDelayMinutes,
     keepFeeOnCancel: 1,
     topUpWaitMinutes: cfg.topUpWaitMinutes,
+    cancelFeeEnRouteMinutes: cfg.cancelFeeEnRouteMinutes,
   };
   const freeFirst = input.firstTask === true && cfg.firstTaskFree;
   if (freeFirst) details.freeFirst = true; // shown in the money breakdown
@@ -465,9 +466,19 @@ export function cancelSplit(e: ErrandDeal, now: number): { helperFee: number; ke
   if (e.payMode === "direct") return { helperFee: 0, kept: e.heldAmount, refund: 0 }; // fee-only: our fee is kept
   // the helper is late, or asked for more time: free for the customer
   if (helperLate(e, now) || (e.arriveExtendMinutes ?? 0) > 0) return all;
-  const helperFee = Math.min(e.cancelFee, e.heldAmount);
+  // the trip fee only once the helper is on the way (2026-12-02, owner) — and has been for a few minutes,
+  // so tapping "on my way" straight after payment doesn't lock it in. Older tasks keep the old rule. Our
+  // service fee is still kept once paid (2026-11-27): the payment was processed either way.
+  const helperFee = helperOnTheWay(e, now) ? Math.min(e.cancelFee, e.heldAmount) : 0;
   const kept = ruleOf(e, "keepFeeOnCancel") === 1 ? Math.min(e.serviceFee, e.heldAmount - helperFee) : 0;
   return { helperFee, kept, refund: e.heldAmount - helperFee - kept };
+}
+
+/** Whether a customer's cancel now owes the helper the trip (see cancelSplit). Older tasks: always. */
+export function helperOnTheWay(e: ErrandDeal, now: number): boolean {
+  const minutes = e.details.rules?.cancelFeeEnRouteMinutes;
+  if (typeof minutes !== "number" || !Number.isFinite(minutes)) return true;
+  return e.enRouteAt != null && now - e.enRouteAt >= minutes * MINUTE_MS;
 }
 
 export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
@@ -489,6 +500,7 @@ export function ruleOf(e: ErrandDeal, key: keyof TaskRules): number {
     travelMinPerKm: DEFAULT_CONFIG.travelMinPerKm,
     maxCustomerDelayMinutes: DEFAULT_CONFIG.maxCustomerDelayMinutes,
     keepFeeOnCancel: 0, // only tasks posted with the rule keep the fee
+    cancelFeeEnRouteMinutes: 0, // older tasks: see helperOnTheWay
     topUpWaitMinutes: DEFAULT_CONFIG.topUpWaitMinutes,
   };
   return fallback[key];
@@ -972,8 +984,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
           } else if (d.status === "matched") {
             const helperId = d.helperId as string;
             const { helperFee: fee, kept } = cancelSplit(d, ctx.now);
-            tx.fromHold("cancel_fee", fee, payable(d.payeeOrgId ?? helperId));
-            tx.ev("cancel_fee_paid", d.payeeOrgId ? { amount: fee, helperId, orgId: d.payeeOrgId } : { amount: fee, helperId });
+            // no trip fee before the helper is (long enough) on the way: nothing to log for them (2026-12-02)
+            if (fee > 0) {
+              tx.fromHold("cancel_fee", fee, payable(d.payeeOrgId ?? helperId));
+              tx.ev("cancel_fee_paid", d.payeeOrgId ? { amount: fee, helperId, orgId: d.payeeOrgId } : { amount: fee, helperId });
+            }
             if (kept > 0) {
               // our service fee stays: the payment was processed (2026-11-27, owner's choice)
               tx.fromHold("platform_fee", kept, "platform");

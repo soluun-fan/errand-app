@@ -66,6 +66,7 @@ const GROUPS: {
       ["maxCustomerDelayMinutes", "min"],
       ["absentGraceMinutes", "min"],
       ["topUpWaitMinutes", "min"],
+      ["cancelFeeEnRouteMinutes", "min"],
       ["settleHours", "h"],
       ["arriveRadiusM", "m"],
       ["positionMaxAgeSeconds", "sec"],

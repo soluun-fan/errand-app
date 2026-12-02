@@ -192,7 +192,7 @@ post (free; system price; optional map pin; optional "Choose for me")
      │   │                      or expired if the match deadline also passed
      │   └─ helper may withdraw here without penalty → back to open
      ▼
-  matched (money HELD) ── customer cancel = 3,000₮ to the helper, rest refunded; helper cancel = full refund + 3-day suspension
+  matched (money HELD) ── customer cancel = 3,000₮ to the helper once they have been on the way 5 min (else 0), service fee kept, rest refunded; helper cancel = full refund + 3-day suspension
      ▼  helper `start`
   in_progress ── `record_receipt` (if buying items), `record_handover` (photo proof)
      │   receipt > budget → topUp pending → customer approves (2nd held payment via provider) or declines (items returned)
