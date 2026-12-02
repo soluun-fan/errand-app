@@ -67,6 +67,8 @@ export interface PlatformRules {
   cancelFeeEnRouteMinutes: number;
   /** Remind the customer this long before a finished task confirms itself; 0 = off (2026-12-02). */
   checkRemindMinutes: number;
+  /** The helper's time to answer a dispute before Ops may refund or split (2026-12-02). */
+  disputeReplyHours: number;
   maxDelayMinutes: number;
   /** Fair time (2026-12-01): getting-ready minutes before travel when working out arrive-by… */
   arrivePrepMinutes: number;
@@ -126,6 +128,7 @@ interface Row {
   top_up_wait_minutes?: number;
   cancel_fee_en_route_minutes?: number;
   check_remind_minutes?: number;
+  dispute_reply_hours?: number;
   max_delay_minutes?: number;
   arrive_prep_minutes?: number;
   arrive_max_minutes?: number;
@@ -204,6 +207,7 @@ export async function getRules(): Promise<PlatformRules> {
     topUpWaitMinutes: data.top_up_wait_minutes ?? 30,
     cancelFeeEnRouteMinutes: data.cancel_fee_en_route_minutes ?? 5,
     checkRemindMinutes: data.check_remind_minutes ?? 60,
+    disputeReplyHours: data.dispute_reply_hours ?? 12,
     maxDelayMinutes: data.max_delay_minutes ?? 30,
     arrivePrepMinutes: data.arrive_prep_minutes ?? 15,
     arriveMaxMinutes: data.arrive_max_minutes ?? 90,
@@ -265,6 +269,7 @@ export async function updateRules(opsId: string, next: PlatformRules): Promise<v
       top_up_wait_minutes: next.topUpWaitMinutes,
       cancel_fee_en_route_minutes: next.cancelFeeEnRouteMinutes,
       check_remind_minutes: next.checkRemindMinutes,
+      dispute_reply_hours: next.disputeReplyHours,
       max_delay_minutes: next.maxDelayMinutes,
       arrive_prep_minutes: next.arrivePrepMinutes,
       arrive_max_minutes: next.arriveMaxMinutes,

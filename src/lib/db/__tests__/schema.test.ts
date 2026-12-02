@@ -220,6 +220,27 @@ describe("engine → database round trip", () => {
     await noViolations();
   });
 
+  it("errand dispute: the helper replies, Ops splits; the reply and the refund round-trip, money balances (2026-12-02)", async () => {
+    let d = await postErrand();
+    d = await step(d, { type: "accept" }, helper(U.h1), T0 + 60_000);
+    d = await pay(d, T0 + 90_000);
+    d = await step(d, { type: "start" }, helper(U.h1), T0 + 120_000);
+    d = await step(d, { type: "record_receipt", amount: 35500 }, helper(U.h1), T0 + 180_000);
+    d = await step(d, { type: "record_handover" }, helper(U.h1), T0 + 240_000);
+    d = await step(d, { type: "finish" }, helper(U.h1), T0 + 300_000);
+    d = await step(d, { type: "dispute", reason: "Done badly", note: "Wrong bread" }, customer(U.c1), T0 + 360_000);
+    d = await step(d, { type: "dispute_reply", note: "Shop had no Atar bread, I asked in chat" }, helper(U.h1), T0 + 400_000);
+    expect(d.dispute).toMatchObject({ reply: "Shop had no Atar bread, I asked in chat", replyAt: T0 + 400_000 });
+    d = await step(d, { type: "resolve", outcome: "split", refund: 4000 }, admin, T0 + 500_000);
+    expect(d.status).toBe("released");
+    expect(d.dispute).toMatchObject({ outcome: "split", refundAmount: 4000 });
+    const bal = (acc: string) => scalar<string>(db, `select public.account_balance($1, $2)::text as v`, [acc, d.id]);
+    expect(await bal(`payable:${U.h1}`)).toBe(String(9000 - 900 - 4000 + 35500));
+    expect(await bal(`ext:${U.c1}`)).toBe(String(-48000 + 2500 + 4000));
+    expect(await bal("hold")).toBe("0");
+    await noViolations();
+  });
+
   it("SafePay: dispute → Ops refund returns everything to the buyer", async () => {
     const t = createGoods(
       { id: dealId(), title: "iPhone 13", price: 1_350_000, checkHours: 72, sellerId: U.c1, code: "7K2Q9F" },

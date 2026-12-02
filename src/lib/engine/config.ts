@@ -178,6 +178,8 @@ export interface EngineConfig {
   topUpWaitMinutes: number;
   /** The customer's cancel fee applies only once the helper has been on the way this long (2026-12-02). */
   cancelFeeEnRouteMinutes: number;
+  /** The helper's time to answer a dispute before Ops may refund or split (2026-12-02). */
+  disputeReplyHours: number;
   maxDelayMinutes: number;
   /** Arrive-by from distance: getting-ready minutes before travel (Ops: platform_rules.arrive_prep_minutes). */
   arrivePrepMinutes: number;
@@ -265,6 +267,7 @@ export const DEFAULT_CONFIG: EngineConfig = {
   absentGraceMinutes: 10,
   topUpWaitMinutes: 30,
   cancelFeeEnRouteMinutes: 5,
+  disputeReplyHours: 12,
   maxDelayMinutes: 30,
   arrivePrepMinutes: 15,
   arriveMaxMinutes: 90,

@@ -197,7 +197,7 @@ post (free; system price; optional map pin; optional "Choose for me")
   in_progress ── `record_receipt` (if buying items), `record_handover` (photo proof)
      │   receipt > budget → topUp pending → customer approves (2nd held payment via provider) or declines (items returned)
      ▼  helper `finish` (needs handover proof, plus a receipt if there is an item budget)
-  check (3 h) ── customer `confirm` → released │ `dispute` → disputed → Ops `resolve` (release | refund)
+  check (3 h) ── customer `confirm` → released │ `dispute` → disputed → helper `dispute_reply` (12 h) → Ops `resolve` (release | refund | split)
      ▼  no action in 3 h → system `auto_release`
   released  → split: helper gets fee − 10% + items spent; customer gets unspent budget back; platform gets service fee + commission
 ```

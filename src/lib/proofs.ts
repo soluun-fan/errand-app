@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * short-lived signed read URLs. Fingerprints flag reused pictures — hints only, Ops decides.
  */
 export const PROOF_BUCKET = "proofs";
-export type ProofKind = "receipt" | "handover" | "start" | "progress";
+export type ProofKind = "receipt" | "handover" | "start" | "progress" | "evidence";
 /** Progress photos per task (a cap against flooding the customer). */
 export const MAX_PROGRESS_PROOFS = 20;
 export const PROOF_MIME = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"] as const;

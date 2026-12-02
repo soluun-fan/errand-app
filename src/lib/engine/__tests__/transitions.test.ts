@@ -30,6 +30,7 @@ function commandsFor(deal: Deal, actors: { payer: Actor; worker: Actor; other: A
     [{ type: "confirm" }, actors.payer],
     [{ type: "dispute", reason: "x" }, actors.payer],
     [{ type: "resolve", outcome: "release" }, admin()],
+    [{ type: "dispute_reply", note: "my side of the story" }, actors.worker],
     [{ type: "auto_release" }, system],
   ];
   return list;
@@ -93,7 +94,15 @@ checkTable(
     check: [accept, pay, start, proofAndFinish],
     disputed: [accept, pay, start, proofAndFinish, dispute],
     released: [accept, pay, start, proofAndFinish, (w, id) => void w.do(id, { type: "confirm" }, c1)],
-    refunded: [accept, pay, start, proofAndFinish, dispute, (w, id) => void w.do(id, { type: "resolve", outcome: "refund" }, admin())],
+    refunded: [
+      accept,
+      pay,
+      start,
+      proofAndFinish,
+      dispute,
+      (w, id) => void w.do(id, { type: "dispute_reply", note: "my side of the story" }, h1),
+      (w, id) => void w.do(id, { type: "resolve", outcome: "refund" }, admin()),
+    ],
     cancelled: [(w, id) => void w.do(id, { type: "cancel" }, c1)],
     expired: [(w) => w.advance(1), (w) => void w.tick()],
   },
@@ -103,7 +112,7 @@ checkTable(
     matched: ["cancel", "start"],
     in_progress: ["record_receipt", "record_handover", "finish"],
     check: ["confirm", "dispute", "auto_release"],
-    disputed: ["resolve"],
+    disputed: ["resolve", "dispute_reply"],
     released: [],
     refunded: [],
     cancelled: [],

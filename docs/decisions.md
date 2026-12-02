@@ -614,3 +614,9 @@ Owner: the requester is the real check (~90% verify by call or video); photos ar
 - The task screen shows the auto-confirm as a clock time ("at 18:25", or a date when it is more than 12 h away) beside the countdown.
 - The confirm sheet shows a short hint when a proof photo is flagged (reused / older than the job): check with the helper first. It never blocks.
 - Ratings no longer start at 5★; the person picks.
+
+## 2026-12-02 — Disputes: a split, the helper's reply, photos
+Owner: "yes on disputes", with a 12-hour reply window for the helper. The terms promise partial refunds; Ops could only pay everything or refund everything.
+- `resolve` takes `outcome: "split"` with `refund` = part of the helper's fee (1 … fee−1) back to the customer. The rest of the fee and the items bought go to the helper, unspent budget back, our service fee kept. Ledger: `release_fee`, `item_reimburse`, `refund`, `budget_refund`, `platform_fee`. Stored as `disputes.refund_amount`. Ops picks 25 / 50 / 75 %.
+- New `dispute_reply` (assigned helper, once, 5–1000 chars), stored in `disputes.reply`. Until the helper answers or `platform_rules.dispute_reply_hours` (12; snapshotted per task) pass, Ops may not refund or split; paying the helper never waits. The helper is pushed when a dispute opens; Ops when they answer.
+- Either side may add up to 4 photos while disputed (`proof_kind` `evidence`, same private bucket, reuse flags). Never in portfolios.

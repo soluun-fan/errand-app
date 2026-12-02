@@ -11,7 +11,8 @@ import { cleanTiers, percentToBps, wholeAmount } from "@/lib/pricing-rules";
 import { PAUSE_DAYS, audit, isPausedError, liftAccountPause, pauseAccount, updateControls, type PauseDays } from "@/lib/safety";
 import { deleteQuickStart, saveKeywords, saveQuickStart } from "@/lib/content";
 import { MAX_KEYWORDS, QuickStartInput, parseKeywords } from "@/lib/content-rules";
-import { CATEGORIES, type CategoryId } from "@/lib/engine";
+import { CATEGORIES, EngineError, type CategoryId } from "@/lib/engine";
+import { fmtMoney } from "@/lib/format";
 import { Uuid, parseOr } from "@/lib/input";
 import { decideCertificate, decideOrganization, setCategoryLive } from "@/lib/orgs";
 import { createCoverSlot, setCover } from "@/lib/covers";
@@ -379,6 +380,7 @@ const RULE_RANGES: Record<Exclude<keyof PlatformRules, "dispatchWaves" | "payMod
   topUpWaitMinutes: [5, 240],
   cancelFeeEnRouteMinutes: [0, 60],
   checkRemindMinutes: [0, 1440],
+  disputeReplyHours: [0, 72],
   maxDelayMinutes: [0, 120],
   arrivePrepMinutes: [0, 120],
   arriveMaxMinutes: [10, 240],
@@ -603,21 +605,24 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
   const note = String(form.get("note") ?? "")
     .trim()
     .slice(0, 1000);
-  if (!dealId || (outcome !== "release" && outcome !== "refund")) return { error: t("error.generic") };
+  if (!dealId || (outcome !== "release" && outcome !== "refund" && outcome !== "split")) return { error: t("error.generic") };
   if (note.length < 5) return { error: t("opsDisputes.noteNeeded") };
+  // a split (2026-12-02): this much of the helper's fee goes back to the customer; the engine checks the range
+  const refund = outcome === "split" ? Number(String(form.get("refund") ?? "").replace(/[^\d]/g, "")) : undefined;
+  if (outcome === "split" && !(Number.isSafeInteger(refund) && (refund as number) > 0)) return { error: t("opsDisputes.badSplit") };
   const db = createAdminClient();
   try {
-    const r = await runCommand(db, dealId, { type: "resolve", outcome }, { kind: "user", id: viewer.profile.id, role: "admin" });
-    await audit(viewer.profile.id, "dispute.resolved", dealId, { outcome, note });
+    const r = await runCommand(db, dealId, { type: "resolve", outcome, refund }, { kind: "user", id: viewer.profile.id, role: "admin" });
+    await audit(viewer.profile.id, "dispute.resolved", dealId, refund === undefined ? { outcome, note } : { outcome, note, refund });
     // a refund (or the unspent item budget on a release) is sent to wire now; the tick retries it
     await runRefunds(dealId).catch((e) => console.error("refund after dispute failed", e));
     if (r.deal.type === "errand") {
       const d = r.deal;
-      const body = outcome === "release" ? "push.disputeReleasedBody" : "push.disputeRefundedBody";
+      const body = outcome === "release" ? "push.disputeReleasedBody" : outcome === "split" ? "push.disputeSplitBody" : "push.disputeRefundedBody";
       await notify([d.customerId], {
         title: "push.disputeDecidedTitle",
         body,
-        params: { title: d.title },
+        params: { title: d.title, amount: fmtMoney(refund ?? 0) },
         url: `/tasks/${d.id}`,
         tag: `task-${d.id}`,
       }).catch(() => undefined);
@@ -625,7 +630,7 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
         await notify([d.helperId], {
           title: "push.disputeDecidedTitle",
           body,
-          params: { title: d.title },
+          params: { title: d.title, amount: fmtMoney(refund ?? 0) },
           url: `/jobs/${d.id}`,
           tag: `job-${d.id}`,
         }).catch(() => undefined);
@@ -634,6 +639,8 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
   } catch (e) {
     if (isDealConflict(e)) return { error: t("error.changed") };
     if (isPausedError(e)) return { error: t("opsDisputes.paused") };
+    if (e instanceof EngineError && e.code === "ILLEGAL_TRANSITION") return { error: t("opsDisputes.waitReply") };
+    if (e instanceof EngineError && e.code === "INVALID_INPUT") return { error: t("opsDisputes.badSplit") };
     throw e;
   }
   refresh();

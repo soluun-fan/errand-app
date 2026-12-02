@@ -17,7 +17,7 @@ import { getDealForViewer } from "@/lib/deals/queries";
 import { notifyChosen, resendAfterRaise, restartDispatch, runDispatch } from "@/lib/dispatch/run";
 import { alertOpsIfReview } from "@/lib/standards-tick";
 import { notify } from "@/lib/push";
-import { EngineError, amountDue, arriveBy, categoryTrust, type Command, type ErrandDeal } from "@/lib/engine";
+import { EngineError, amountDue, arriveBy, categoryTrust, ruleOf, type Command, type ErrandDeal } from "@/lib/engine";
 import { workedTogether } from "@/lib/care";
 import { getRules } from "@/lib/rules";
 import { hadCareCall } from "@/lib/chat";
@@ -334,6 +334,16 @@ export async function taskAction(_prev: ActionResult, form: FormData): Promise<A
             url: "/ops/disputes",
             tag: `dispute-${dealId}`,
           }).catch((e) => console.error("dispute alert failed", e));
+          // the helper gets their say before any refund or split (2026-12-02)
+          if (r.deal.type === "errand" && r.deal.helperId) {
+            await notify([r.deal.helperId], {
+              title: "push.disputeReplyTitle",
+              body: "push.disputeReplyBody",
+              params: { title: r.deal.title, hours: ruleOf(r.deal, "disputeReplyHours") },
+              url: `/jobs/${dealId}`,
+              tag: `job-${dealId}`,
+            }).catch(() => undefined);
+          }
         }
         if (cmd.type === "customer_present" && r.deal.type === "errand" && r.deal.helperId) {
           await notify([r.deal.helperId], {

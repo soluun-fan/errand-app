@@ -4,6 +4,7 @@ import { fmtMoney } from "@/lib/format";
 function caption(p: ProofView, t: T): string {
   if (p.kind === "receipt" && p.amount !== null) return t("proof.receiptAmount", { amount: fmtMoney(p.amount) });
   if (p.kind === "start") return t("proof.start");
+  if (p.kind === "evidence") return t("proof.evidence");
   if (p.kind === "progress") return p.note ?? t("proof.progress");
   if (p.note === "check-out") return t("care.checkedOut");
   return t("proof.handover");

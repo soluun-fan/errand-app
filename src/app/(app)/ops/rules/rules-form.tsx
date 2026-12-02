@@ -69,6 +69,7 @@ const GROUPS: {
       ["cancelFeeEnRouteMinutes", "min"],
       ["checkRemindMinutes", "min"],
       ["settleHours", "h"],
+      ["disputeReplyHours", "h"],
       ["arriveRadiusM", "m"],
       ["positionMaxAgeSeconds", "sec"],
       ["locationStaleMinutes", "min"],

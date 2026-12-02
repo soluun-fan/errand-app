@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, HOUR_MS, MINUTE_MS, amountDue, apply, cancelSplit, createErrand, ext, payable, type ErrandDeal } from "../index";
+import { DEFAULT_CONFIG, HOUR_MS, MINUTE_MS, amountDue, apply, cancelSplit, createErrand, errandSplit, ext, payable, type ErrandDeal } from "../index";
 import { T0, World, admin, customer, helper, provider, system } from "./helpers";
 
 const c1 = customer("c1");
@@ -627,6 +627,7 @@ describe("disputes", () => {
     const id = toCheck(w);
     w.do(id, { type: "dispute", reason: "Task not done" }, c1);
     w.reject(id, { type: "resolve", outcome: "refund" }, h1, "FORBIDDEN");
+    w.do(id, { type: "dispute_reply", note: "I brought what the list said" }, h1);
     w.do(id, { type: "resolve", outcome: "refund" }, admin());
     expect(w.get(id).status).toBe("refunded");
     expect(w.bal(ext("c1"))).toBe(0);
@@ -648,6 +649,76 @@ describe("disputes", () => {
     const w = new World();
     const id = toCheck(w);
     w.reject(id, { type: "dispute", reason: "  " }, c1, "INVALID_INPUT");
+  });
+
+  it("the helper gets their say first: no refund or split before they reply or the window ends; paying them never waits", () => {
+    const w = new World();
+    const id = toCheck(w);
+    w.do(id, { type: "dispute", reason: "Task not done" }, c1);
+    const hours = (w.get(id) as ErrandDeal).details.rules?.disputeReplyHours ?? 0;
+    expect(hours).toBe(12);
+    w.reject(id, { type: "resolve", outcome: "refund" }, admin(), "ILLEGAL_TRANSITION");
+    w.reject(id, { type: "resolve", outcome: "split", refund: 1000 }, admin(), "ILLEGAL_TRANSITION");
+    w.advance(hours);
+    w.do(id, { type: "resolve", outcome: "refund" }, admin());
+    expect(w.get(id).status).toBe("refunded");
+
+    const paid = toCheck(w);
+    w.do(paid, { type: "dispute", reason: "Done badly" }, c1);
+    w.do(paid, { type: "resolve", outcome: "release" }, admin());
+    expect(w.get(paid).status).toBe("released");
+  });
+
+  it("only the assigned helper replies, once, with a real note", () => {
+    const w = new World();
+    const id = toCheck(w);
+    w.reject(id, { type: "dispute_reply", note: "Too early" }, h1, "ILLEGAL_TRANSITION"); // not disputed yet
+    w.do(id, { type: "dispute", reason: "Task not done" }, c1);
+    w.reject(id, { type: "dispute_reply", note: "Not my task" }, c1, "FORBIDDEN");
+    w.reject(id, { type: "dispute_reply", note: "ok" }, h1, "INVALID_INPUT");
+    const t = w.do(id, { type: "dispute_reply", note: "Shop was out of skim milk, I asked in chat" }, h1);
+    expect(t.events.map((e) => e.code)).toEqual(["dispute_replied"]);
+    expect(w.get(id).dispute).toMatchObject({ reply: "Shop was out of skim milk, I asked in chat", replyAt: w.now });
+    w.reject(id, { type: "dispute_reply", note: "Another go at it" }, h1, "ILLEGAL_TRANSITION");
+  });
+
+  it("a split refunds part of the helper's fee: items still repaid, unspent budget back, our fee kept, ledger balanced", () => {
+    const w = new World();
+    const id = toCheck(w, { receipt: 38000 });
+    w.do(id, { type: "dispute", reason: "Done badly" }, c1);
+    w.do(id, { type: "dispute_reply", note: "One item was swapped, I told them" }, h1);
+    const before = w.get(id) as ErrandDeal;
+    const s = errandSplit({ fee: before.fee, itemBudget: before.itemBudget, receipt: 38000, serviceFee: before.serviceFee, commissionBps: before.commissionBps });
+    const t = w.do(id, { type: "resolve", outcome: "split", refund: 3000 }, admin());
+    expect(w.get(id).status).toBe("released");
+    expect(w.get(id).heldAmount).toBe(0);
+    expect(w.bal(payable("h1"))).toBe(s.helperFeeNet - 3000 + 38000);
+    expect(w.bal(ext("c1"))).toBe(-(s.held - s.refund - 3000));
+    expect(w.bal("platform")).toBe(s.platform);
+    expect(w.get(id).dispute).toMatchObject({ outcome: "split", refundAmount: 3000 });
+    expect(t.events.map((e) => e.code)).toEqual(expect.arrayContaining(["released", "dispute_resolved"]));
+  });
+
+  it("a split must leave something on both sides (0 is a release, the whole fee is a refund)", () => {
+    const w = new World();
+    const id = toCheck(w);
+    w.do(id, { type: "dispute", reason: "Done badly" }, c1);
+    w.do(id, { type: "dispute_reply", note: "It was done as agreed" }, h1);
+    const d = w.get(id) as ErrandDeal;
+    const net = errandSplit({ fee: d.fee, itemBudget: d.itemBudget, receipt: d.receiptAmount, serviceFee: d.serviceFee, commissionBps: d.commissionBps }).helperFeeNet;
+    for (const refund of [0, -1, net, net + 1, 1.5]) w.reject(id, { type: "resolve", outcome: "split", refund }, admin(), "INVALID_INPUT");
+    w.reject(id, { type: "resolve", outcome: "split" }, admin(), "INVALID_INPUT");
+    w.do(id, { type: "resolve", outcome: "split", refund: net - 1 }, admin());
+    expect(w.bal(payable("h1"))).toBe(1 + (w.get(id) as ErrandDeal).receiptAmount!);
+  });
+
+  it("tasks posted before the reply window let Ops decide at once", () => {
+    const w = new World();
+    const id = toCheck(w);
+    delete (w.get(id) as ErrandDeal).details.rules?.disputeReplyHours;
+    w.do(id, { type: "dispute", reason: "Task not done" }, c1);
+    w.do(id, { type: "resolve", outcome: "refund" }, admin());
+    expect(w.get(id).status).toBe("refunded");
   });
 });
 

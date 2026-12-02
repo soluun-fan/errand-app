@@ -110,6 +110,7 @@ describe("only our fee goes through the app", () => {
       w.step({ type: "record_handover" }, h1);
       w.step({ type: "finish" }, h1);
       w.step({ type: "dispute", reason: "not_done", note: "nothing was done at all" }, c1);
+      w.step({ type: "dispute_reply", note: "it was done as agreed" }, h1);
       w.step({ type: "resolve", outcome }, admin);
       expect(w.get().heldAmount).toBe(0);
       expect(balanceOf(w.ledger, "platform")).toBe(outcome === "release" ? w.get().serviceFee : 0);

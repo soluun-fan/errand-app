@@ -1475,6 +1475,7 @@ export const en = {
     pauseDay: "1 day",
   },
   proof: {
+    evidence: "Dispute photo",
     finishSlide: "Slide to finish",
     remove: "Remove",
     removeTitle: "Remove this photo?",
@@ -2040,6 +2041,20 @@ export const en = {
     customerNote:
       'If the helper sends a shop\'s QR code: in your bank app, check the receiver is the SHOP (e.g. "... LLC") before paying. If a person\'s name shows, don\'t pay — tap "Report a problem".',
   },
+  disputeReply: {
+    lead: "The customer reported a problem: {reason}. Tell our team your side before they decide. Nobody is paid until it's settled.",
+    sent: "Your reply was sent. Our team will decide and tell you both.",
+    open: "Reply to the problem",
+    title: "Your side of it",
+    label: "What happened? Be specific: what you did, what you told the customer, anything that went wrong.",
+    submit: "Send to our team",
+    tooShort: "Write at least a sentence.",
+  },
+  evidence: {
+    add: "Add a photo",
+    help: "Up to 4 photos each. The other side and our team can see them.",
+    full: "You've added {n} photos already.",
+  },
   opsDisputes: {
     title: "Disputes",
     help: "Tasks where the customer reported a problem. Nothing is paid out until you decide. Read the reason, the note and the chat, then pay the helper or refund the customer. Older than 24 h shows in red.",
@@ -2058,6 +2073,15 @@ export const en = {
     releaseBody: "The job fee goes to {name}'s earnings. This can't be undone.",
     refund: "Refund the customer in full",
     refundBody: "{amount} goes back to {name} in full. The helper is not paid for this job. This can't be undone.",
+    split: "Split",
+    splitBody: "Part of the helper's {fee} fee goes back to {name}. Items they bought are still repaid and our service fee is kept. This can't be undone.",
+    splitAmount: "Refund to the customer (₮)",
+    splitPreset: "{pct}% · {amount}",
+    badSplit: "A split must give both sides something: more than 0 and less than the whole fee.",
+    waitReply: "The helper can still answer (see the time on the card). Pay the helper now, or wait for their reply.",
+    replyLabel: "Helper's reply",
+    replyNone: "No reply yet · they can answer until {time}",
+    replyNoneOld: "No reply",
   },
   opsPay: {
     title: "Payments",
@@ -2244,6 +2268,7 @@ export const en = {
       topUpWaitMinutes: "Customer must answer an over-budget receipt within",
       cancelFeeEnRouteMinutes: "Customer pays the trip fee on cancel once the helper has been on the way",
       checkRemindMinutes: "Remind the customer before a finished task confirms itself (0 = off)",
+      disputeReplyHours: "Helper's time to answer a dispute before a refund or split",
       settleHours: "Unanswered refund offer goes to Ops after",
     },
     u: { mnt: "₮", times: "times", min: "min", h: "h", days: "days", sec: "sec", people: "people", hour: ":00", m: "m" },
@@ -2387,6 +2412,10 @@ export const en = {
     disputeDecidedTitle: "Dispute decided",
     disputeReleasedBody: "{title}: our team checked it and decided to pay the helper.",
     disputeRefundedBody: "{title}: our team checked it and decided to refund the customer in full.",
+    disputeSplitBody: "{title}: our team checked it and decided on a split: {amount} of the fee goes back to the customer, the rest to the helper.",
+    disputeReplyTitle: "A customer reported a problem",
+    disputeRepliedOpsBody: "{name} answered a dispute. Decide it in Ops → Disputes.",
+    disputeReplyBody: "{title}: tell our team your side within {hours} h. Nobody is paid until it's settled.",
     helperBusyRefundBody:
       "{title}: the helper took another job just before your payment, so it was refunded in full. Your request is open to other helpers again.",
     paidDirectBody: "{title}: the customer paid the service fee. You can set off. They pay you directly after the job.",

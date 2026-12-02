@@ -152,6 +152,9 @@ export interface DisputeRow {
   decided_by: string | null;
   decided_at: string | null;
   created_at: string;
+  refund_amount?: number | null;
+  reply?: string | null;
+  reply_at?: string | null;
 }
 
 export interface ProfileRow {
@@ -414,6 +417,9 @@ function disputeFromRow(r: DisputeRow): Dispute {
     outcome: r.outcome,
     decidedBy: r.decided_by,
     decidedAt: toMs(r.decided_at),
+    // optional (2026-12-02): present only once set, so older disputes round-trip unchanged
+    ...(r.refund_amount != null ? { refundAmount: Number(r.refund_amount) } : {}),
+    ...(r.reply != null ? { reply: r.reply, replyAt: toMs(r.reply_at ?? null) } : {}),
   };
 }
 
@@ -426,6 +432,9 @@ function disputeToRow(d: Dispute): DisputeRow {
     decided_by: d.decidedBy,
     decided_at: toIso(d.decidedAt),
     created_at: toIso(d.at) as string,
+    refund_amount: d.refundAmount ?? null,
+    reply: d.reply ?? null,
+    reply_at: toIso(d.replyAt ?? null),
   };
 }
 

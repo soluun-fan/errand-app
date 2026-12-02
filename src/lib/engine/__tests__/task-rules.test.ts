@@ -44,6 +44,7 @@ describe("a task runs by the rules it was posted with", () => {
       keepFeeOnCancel: 1,
       topUpWaitMinutes: 30,
       cancelFeeEnRouteMinutes: 5,
+      disputeReplyHours: 12,
     });
   });
 

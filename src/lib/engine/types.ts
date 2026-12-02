@@ -174,6 +174,8 @@ export interface TaskRules {
    * been on the way this many minutes. Absent on older tasks: the fee applied from payment.
    */
   cancelFeeEnRouteMinutes?: number;
+  /** After a dispute opens, the helper has this long to answer before Ops may refund or split (2026-12-02). */
+  disputeReplyHours?: number;
 }
 
 export const DEFAULT_DETAILS: ErrandDetails = {
@@ -206,7 +208,7 @@ export interface TopUp {
   providerRef: string | null;
   at: number;
 }
-export type DisputeOutcome = "release" | "refund";
+export type DisputeOutcome = "release" | "refund" | "split";
 
 export interface Offer {
   helperId: string;
@@ -237,6 +239,11 @@ export interface Dispute {
   outcome: DisputeOutcome | null;
   decidedBy: string | null;
   decidedAt: number | null;
+  /** A split (2026-12-02): this much of the helper's fee went back to the customer. */
+  refundAmount?: number | null;
+  /** The helper's side of the story (2026-12-02), once. */
+  reply?: string | null;
+  replyAt?: number | null;
 }
 
 interface DealBase {
@@ -464,7 +471,8 @@ export type Command =
   | { type: "handover" } // goods: seller handed the item over
   | { type: "confirm" }
   | { type: "dispute"; reason: string; note?: string }
-  | { type: "resolve"; outcome: DisputeOutcome }
+  | { type: "resolve"; outcome: DisputeOutcome; refund?: number } // Ops; `refund` (of the helper's fee) for a split
+  | { type: "dispute_reply"; note: string } // the helper answers a dispute, once
   | { type: "auto_release" };
 
 export type CommandType = Command["type"];

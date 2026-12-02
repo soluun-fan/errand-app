@@ -162,6 +162,7 @@ export async function pricingConfig(): Promise<EngineConfig> {
     absentGraceMinutes: r.absentGraceMinutes,
     topUpWaitMinutes: r.topUpWaitMinutes,
     cancelFeeEnRouteMinutes: r.cancelFeeEnRouteMinutes,
+    disputeReplyHours: r.disputeReplyHours,
     maxDelayMinutes: r.maxDelayMinutes,
     arrivePrepMinutes: r.arrivePrepMinutes,
     arriveMaxMinutes: r.arriveMaxMinutes,
