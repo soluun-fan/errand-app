@@ -775,7 +775,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
               <fieldset className="flex justify-center gap-1">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label key={n} className="cursor-pointer">
-                    <input type="radio" name="stars" value={n} required defaultChecked={n === 5} className="peer sr-only" />
+                    <input type="radio" name="stars" value={n} required className="peer sr-only" />
                     <span
                       aria-label={t("rating.stars", { n })}
                       className="flex h-12 w-12 items-center justify-center rounded-input border border-line text-title-lg text-ink-3 peer-checked:border-2 peer-checked:border-ink peer-checked:text-warn"

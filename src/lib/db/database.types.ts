@@ -2172,6 +2172,7 @@ export type Database = {
           max_delay_minutes: number;
           top_up_wait_minutes: number;
           cancel_fee_en_route_minutes: number;
+          check_remind_minutes: number;
           arrive_prep_minutes: number;
           arrive_max_minutes: number;
           max_customer_delay_minutes: number;
@@ -2228,6 +2229,7 @@ export type Database = {
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
           cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;
@@ -2284,6 +2286,7 @@ export type Database = {
           max_delay_minutes?: number;
           top_up_wait_minutes?: number;
           cancel_fee_en_route_minutes?: number;
+          check_remind_minutes?: number;
           arrive_prep_minutes?: number;
           arrive_max_minutes?: number;
           max_customer_delay_minutes?: number;

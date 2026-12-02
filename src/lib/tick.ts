@@ -9,6 +9,7 @@ import { purgeLooseTaskPhotos } from "@/lib/task-photos";
 import { purgeLooseReviewPhotos } from "@/lib/work-photos";
 import { runAutoPayouts } from "@/lib/withdrawals";
 import { sweepRefunds } from "@/lib/payments/service";
+import { remindCheckEnding } from "@/lib/check-reminders";
 import { markLateHelpers, nudgeStaleLocations, purgeIdlePresence, purgeJobRoutes, warnSoonLate } from "@/lib/standards-tick";
 
 export interface TickResult {
@@ -51,6 +52,8 @@ export async function runTick(now = Date.now()): Promise<TickResult> {
   const lateMarked = await step("late helper marking", () => markLateHelpers(now), 0);
   // warn first (2026-12-01): a push a few minutes before arrive-by, with "Need more time"
   await step("arrive-by warnings", () => warnSoonLate(now), 0);
+  // the customer is the real check (2026-12-02): remind them before auto-confirm
+  await step("check reminders", () => remindCheckEnding(now), 0);
   await step("location reminders", () => nudgeStaleLocations(now), undefined);
   let dispatched = 0;
   let failedDispatch = 0;

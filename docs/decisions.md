@@ -607,3 +607,10 @@ Owner: "yes on cancel fee" (research doc, matching Taskrabbit/Airtasker: the cus
 - Our service fee is still kept once paid (2026-11-27 decision unchanged); the cancel sheet says which case applies.
 - Snapshot `details.rules.cancelFeeEnRouteMinutes` at posting; tasks posted before keep the trip fee from payment.
 - Free cases unchanged (helper late, asked for more time, before paying). `absent_cancel` (helper at the place, customer gone) still pays the trip.
+
+## 2026-12-02 — Before auto-confirm, remind the customer
+Owner: the requester is the real check (~90% verify by call or video); photos are reassurance. So auto-confirm should follow a real chance to look, never silence, and never a hold on photo flags.
+- One push to the customer `platform_rules.check_remind_minutes` (60; 0 = off) before `check_until`; skipped if the window only just opened. `remindCheckEnding()` in the tick, once per window via `deal_reminders`.
+- The task screen shows the auto-confirm as a clock time ("at 18:25", or a date when it is more than 12 h away) beside the countdown.
+- The confirm sheet shows a short hint when a proof photo is flagged (reused / older than the job): check with the helper first. It never blocks.
+- Ratings no longer start at 5★; the person picks.

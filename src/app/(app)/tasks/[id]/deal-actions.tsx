@@ -1,6 +1,6 @@
 import { ReviewPhotoPicker } from "@/components/review-photo-picker";
 import { ConfirmSheet } from "@/components/sheet";
-import { btn, field, fieldLabel } from "@/components/ui";
+import { Note, btn, field, fieldLabel } from "@/components/ui";
 import { amountDue, cancelSplit, categoryTrust, errandSplit, helperLate, invitedOnly } from "@/lib/engine";
 import { fmtMoney } from "@/lib/format";
 import { CANCEL_REASONS, DISPUTE_REASONS, RATING_TAGS } from "@/lib/labels";
@@ -218,7 +218,12 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
                 : t("deal.confirmBody", { helper: payeeName, net: fmtMoney(split.helperNet) })
             }
             confirmLabel={t("deal.confirmDone")}
-          />
+          >
+            {/* photos are reassurance, not the check (owner, 2026-12-02): a flag is a hint to ask, never a block */}
+            {(p.proofs ?? []).some((x) => x.flags.length > 0) && (
+              <Note tone="warn">{t("deal.confirmFlagHint", { helper: helperName })}</Note>
+            )}
+          </ConfirmSheet>
         );
         secondary.push(
           <ConfirmSheet
@@ -261,7 +266,7 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
               <fieldset className="flex justify-center gap-1" aria-label={t("rating.title", { name: helperName })}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label key={n} className="cursor-pointer">
-                    <input type="radio" name="stars" value={n} required defaultChecked={n === 5} className="peer sr-only" />
+                    <input type="radio" name="stars" value={n} required className="peer sr-only" />
                     <span
                       aria-label={t("rating.stars", { n })}
                       className="flex h-12 w-12 items-center justify-center rounded-input border border-line text-title-lg text-ink-3 peer-checked:border-2 peer-checked:border-ink peer-checked:text-warn peer-focus-visible:outline-2 peer-focus-visible:outline-ink"
