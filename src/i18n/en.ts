@@ -979,7 +979,8 @@ export const en = {
     cancelFeeKeptBody:
       "{fee} goes to {helper} for their time. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
     cancelUnpaidBody: "Nothing has been charged, so nothing to refund.",
-    cancelFeeChanged: "The helper is now on the way, so the trip fee applies. Look at the new amounts and cancel again if you still want to.",
+    cancelFeeChanged:
+      "The helper is now on the way, so the trip fee applies. Look at the new amounts and cancel again if you still want to.",
     cancelNoTripBody: "{helper} isn't on the way yet, so there's no trip fee. {refund} is refunded to you.",
     cancelNoTripKeptBody:
       "{helper} isn't on the way yet, so there's no trip fee. The {kept} service fee is not refunded, as the payment was already processed. {refund} is refunded to you.",
@@ -2087,7 +2088,8 @@ export const en = {
     refund: "Refund the customer in full",
     refundBody: "{amount} goes back to {name} in full. The helper is not paid for this job. This can't be undone.",
     split: "Split",
-    splitBody: "Part of the helper's {fee} fee goes back to {name}. Items they bought are still repaid and our service fee is kept. This can't be undone.",
+    splitBody:
+      "Part of the helper's {fee} fee goes back to {name}. Items they bought are still repaid and our service fee is kept. This can't be undone.",
     splitAmount: "Refund to the customer (₮)",
     splitPreset: "{pct}% · {amount}",
     badSplit: "A split must give both sides something: more than 0 and less than the whole fee.",
@@ -2425,7 +2427,8 @@ export const en = {
     disputeDecidedTitle: "Dispute decided",
     disputeReleasedBody: "{title}: our team checked it and decided to pay the helper.",
     disputeRefundedBody: "{title}: our team checked it and decided to refund the customer in full.",
-    disputeSplitBody: "{title}: our team checked it and decided on a split: {amount} of the fee goes back to the customer, the rest to the helper.",
+    disputeSplitBody:
+      "{title}: our team checked it and decided on a split: {amount} of the fee goes back to the customer, the rest to the helper.",
     disputeReplyTitle: "A customer reported a problem",
     disputeRepliedOpsBody: "{name} answered a dispute. Decide it in Ops → Disputes.",
     disputeReplyBody: "{title}: tell our team your side within {hours} h. Nobody is paid until it's settled.",
@@ -2561,7 +2564,8 @@ export const en = {
     sPlaceB:
       "Before a helper is chosen they see only an area of about 300 m — no street, entrance or door. The exact place appears only for the chosen helper. Once work starts, the helper can choose to share their live location with you and stop at any time.",
     sTalkT: "Talk without sharing your number",
-    sTalkB: "Chat and calls happen inside the task. We never show your phone number, and numbers or links typed in chat are hidden. You may choose to share your own number with the person on your current task; it stops showing when the task ends.",
+    sTalkB:
+      "Chat and calls happen inside the task. We never show your phone number, and numbers or links typed in chat are hidden. You may choose to share your own number with the person on your current task; it stops showing when the task ends.",
     sHelpT: "Help in an emergency",
     sHelpB:
       "The SOS button on an active task alerts our team with your position (the other person isn't told) and shows the police (102) and ambulance (103) numbers. You can report a problem at any time.",

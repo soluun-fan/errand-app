@@ -618,7 +618,8 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
     await runRefunds(dealId).catch((e) => console.error("refund after dispute failed", e));
     if (r.deal.type === "errand") {
       const d = r.deal;
-      const body = outcome === "release" ? "push.disputeReleasedBody" : outcome === "split" ? "push.disputeSplitBody" : "push.disputeRefundedBody";
+      const body =
+        outcome === "release" ? "push.disputeReleasedBody" : outcome === "split" ? "push.disputeSplitBody" : "push.disputeRefundedBody";
       await notify([d.customerId], {
         title: "push.disputeDecidedTitle",
         body,

@@ -239,7 +239,13 @@ function releaseSplit(tx: Tx<Deal>, refund: number | undefined): number {
   if (d.type !== "errand" || d.payMode === "direct") fail("INVALID_INPUT", "A split needs an errand paid in full to us");
   const e = d as ErrandDeal;
   if (e.helperId === null) fail("INVARIANT_BROKEN", `Errand ${e.id} has no helper to release to`);
-  const s = errandSplit({ fee: e.fee, itemBudget: e.itemBudget, receipt: e.receiptAmount, serviceFee: e.serviceFee, commissionBps: e.commissionBps });
+  const s = errandSplit({
+    fee: e.fee,
+    itemBudget: e.itemBudget,
+    receipt: e.receiptAmount,
+    serviceFee: e.serviceFee,
+    commissionBps: e.commissionBps,
+  });
   if (s.held !== e.heldAmount) fail("INVARIANT_BROKEN", `Errand ${e.id}: split total ${s.held} != held ${e.heldAmount}`);
   // strictly between nothing and everything: those are "release" and "refund"
   if (typeof refund !== "number" || !Number.isSafeInteger(refund) || refund <= 0 || refund >= s.helperFeeNet)
@@ -1428,7 +1434,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       } else {
         fail("INVALID_INPUT", "Outcome must be release, refund or split");
       }
-      Object.assign(dispute as object, { outcome: cmd.outcome, decidedBy: u.id, decidedAt: ctx.now }, refundAmount === null ? {} : { refundAmount });
+      Object.assign(
+        dispute as object,
+        { outcome: cmd.outcome, decidedBy: u.id, decidedAt: ctx.now },
+        refundAmount === null ? {} : { refundAmount },
+      );
       tx.ev("dispute_resolved", refundAmount === null ? { outcome: cmd.outcome } : { outcome: cmd.outcome, refund: refundAmount });
       break;
     }

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, HOUR_MS, MINUTE_MS, amountDue, apply, cancelSplit, createErrand, errandSplit, ext, payable, type ErrandDeal } from "../index";
+import {
+  DEFAULT_CONFIG,
+  HOUR_MS,
+  MINUTE_MS,
+  amountDue,
+  apply,
+  cancelSplit,
+  createErrand,
+  errandSplit,
+  ext,
+  payable,
+  type ErrandDeal,
+} from "../index";
 import { T0, World, admin, customer, helper, provider, system } from "./helpers";
 
 const c1 = customer("c1");
@@ -374,7 +386,7 @@ describe("cancellation", () => {
     expect(t.events.map((e) => e.code)).not.toContain("cancel_fee_paid");
   });
 
-  it("tapping \"on my way\" right after payment doesn't lock the trip fee in: it needs a few minutes on the way", () => {
+  it('tapping "on my way" right after payment doesn\'t lock the trip fee in: it needs a few minutes on the way', () => {
     const w = new World();
     const id = w.post({ fee: 10000 });
     w.do(id, { type: "accept" }, h1);
@@ -478,7 +490,15 @@ describe("cancellation", () => {
     const t = w.do(id, { type: "cancel" }, h1);
     const d = w.get(id) as ErrandDeal;
     expect(d.status).toBe("open");
-    expect(d).toMatchObject({ helperId: null, assignedAt: null, heldAmount: 0, receiptAmount: null, handoverProofAt: null, topUp: null, paymentRef: null });
+    expect(d).toMatchObject({
+      helperId: null,
+      assignedAt: null,
+      heldAmount: 0,
+      receiptAmount: null,
+      handoverProofAt: null,
+      topUp: null,
+      paymentRef: null,
+    });
     expect(d.offers.map((o) => o.helperId)).not.toContain("h1"); // can't be chosen again
     expect(d.matchBy).toBe(w.now + 30 * MINUTE_MS); // a fresh search window
     expect(w.bal(ext("c1"))).toBe(0);
@@ -688,7 +708,13 @@ describe("disputes", () => {
     w.do(id, { type: "dispute", reason: "Done badly" }, c1);
     w.do(id, { type: "dispute_reply", note: "One item was swapped, I told them" }, h1);
     const before = w.get(id) as ErrandDeal;
-    const s = errandSplit({ fee: before.fee, itemBudget: before.itemBudget, receipt: 38000, serviceFee: before.serviceFee, commissionBps: before.commissionBps });
+    const s = errandSplit({
+      fee: before.fee,
+      itemBudget: before.itemBudget,
+      receipt: 38000,
+      serviceFee: before.serviceFee,
+      commissionBps: before.commissionBps,
+    });
     const t = w.do(id, { type: "resolve", outcome: "split", refund: 3000 }, admin());
     expect(w.get(id).status).toBe("released");
     expect(w.get(id).heldAmount).toBe(0);
@@ -705,7 +731,13 @@ describe("disputes", () => {
     w.do(id, { type: "dispute", reason: "Done badly" }, c1);
     w.do(id, { type: "dispute_reply", note: "It was done as agreed" }, h1);
     const d = w.get(id) as ErrandDeal;
-    const net = errandSplit({ fee: d.fee, itemBudget: d.itemBudget, receipt: d.receiptAmount, serviceFee: d.serviceFee, commissionBps: d.commissionBps }).helperFeeNet;
+    const net = errandSplit({
+      fee: d.fee,
+      itemBudget: d.itemBudget,
+      receipt: d.receiptAmount,
+      serviceFee: d.serviceFee,
+      commissionBps: d.commissionBps,
+    }).helperFeeNet;
     for (const refund of [0, -1, net, net + 1, 1.5]) w.reject(id, { type: "resolve", outcome: "split", refund }, admin(), "INVALID_INPUT");
     w.reject(id, { type: "resolve", outcome: "split" }, admin(), "INVALID_INPUT");
     w.do(id, { type: "resolve", outcome: "split", refund: net - 1 }, admin());
