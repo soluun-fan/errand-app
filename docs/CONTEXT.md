@@ -360,7 +360,7 @@ Migrations, in order:
 
 ## 11. Things worth pondering (known weak spots and open questions)
 
-- **Dispatch races:** two concurrent `runDispatch` calls can send a wave early. Duplicate offers are blocked by the primary key, but the wave/state upsert isn't compare-and-swap. A `dispatch_state` version or row lock would fix it.
+- **Dispatch races:** fixed 2026-12-02. Each wave is claimed with a compare-and-set (`claim_dispatch_wave`), and only newly inserted offers are pushed, so parallel `runDispatch` calls never send a wave twice or push a helper twice.
 - **Cross-deal invariants:** the 3-open-requests limit and `releaseOtherCommitments` are still best effort in app code. Since 2026-11-22 the database refuses a second booking that raced (`helper_single_booking` trigger, per-helper advisory lock, PT410): a helper can't be paid on a task if they were booked on another active task after being chosen there. A refused wire.mn payment is refunded in full (`settle_wire_payment` → `refunded_busy`) and the helper steps back so the task reopens (`stepBackBusyHelper`). Migration `20261122000000_helper_double_booking.sql`.
 - **Payment lapse versus a late webhook:** built. A payment after the window closed is refunded automatically (`settle_wire_payment` → `provider_refunds`, retried by `sweepRefunds`, then shown in Ops).
 - **Web geolocation limits:** background tracking stops when the screen locks. Reliable live tracking and push on iOS need a PWA install or a native app.

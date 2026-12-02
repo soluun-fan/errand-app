@@ -3774,6 +3774,16 @@ export type Database = {
         };
         Returns: string;
       };
+      claim_dispatch_wave: {
+        Args: {
+          p_deal_id: string;
+          p_expected_wave: number;
+          p_next_wave: number;
+          p_started_at: string;
+          p_added: number;
+        };
+        Returns: boolean;
+      };
       dispatch_candidates: {
         Args: {
           p_deal_id: string | null;
