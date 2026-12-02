@@ -830,6 +830,18 @@ export const en = {
     firstTaskFree: "Service fee — free on your first task",
     extraTaskFee: "More active tasks (your {n}th)",
     extraTaskNote: "You already have {n} active tasks. The first {free} are at the normal fee; each one more adds {amount}.",
+    moreOptions: "More options: kind of job, conditions, photos",
+    substitute: {
+      label: "If something is missing",
+      call: "Message me first",
+      similar: "Get something similar",
+      skip: "Leave it out",
+      line: {
+        call: "If something is missing: message me before buying anything else.",
+        similar: "If something is missing: get something similar at about the same price.",
+        skip: "If something is missing: leave it out.",
+      },
+    },
     restricted: {
       medicine: "Helpers can't buy medicine for others. Please go to the pharmacy yourself, or ask someone you know.",
       alcohol: "Helpers can't buy alcohol for others. Please remove it from the task.",

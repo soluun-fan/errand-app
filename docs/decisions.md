@@ -620,3 +620,10 @@ Owner: "yes on disputes", with a 12-hour reply window for the helper. The terms 
 - `resolve` takes `outcome: "split"` with `refund` = part of the helper's fee (1 … fee−1) back to the customer. The rest of the fee and the items bought go to the helper, unspent budget back, our service fee kept. Ledger: `release_fee`, `item_reimburse`, `refund`, `budget_refund`, `platform_fee`. Stored as `disputes.refund_amount`. Ops picks 25 / 50 / 75 %.
 - New `dispute_reply` (assigned helper, once, 5–1000 chars), stored in `disputes.reply`. Until the helper answers or `platform_rules.dispute_reply_hours` (12; snapshotted per task) pass, Ops may not refund or split; paying the helper never waits. The helper is pushed when a dispute opens; Ops when they answer.
 - Either side may add up to 4 photos while disputed (`proof_kind` `evidence`, same private bucket, reuse flags). Never in portfolios.
+
+## 2026-12-02 — Quick posting for shopping, delivery and rubbish
+
+- Owner asked which kinds should be quick; we chose shopping, delivery (pick-up is a delivery) and rubbish. Queue keeps the full flow; snow clearing stays a quick start under "other".
+- These kinds show what, where and when on one screen (type → what → review). The kind of job, conditions and photos sit behind "More options", closed. The server action is unchanged (`stepsFor`/`stepIndex` in `post/post-draft.ts` map its step indexes).
+- Shopping asks what to do if an item is missing (message me / similar / leave it out); the choice is added to the request text as one line.
+- `guessCategory` also reads Mongolian typed in Latin letters ("talh avah" → shop), folding о/ө, у/ү, е/э.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessCategory, type Keywords } from "@/lib/category-guess";
+import { guessCategory, latinToCyrillic, type Keywords } from "@/lib/category-guess";
 
 // A few of the words seeded in supabase/migrations/20261116040000_listings_direct_requests.sql
 // (the live list is in the `category_keywords` table, edited by Ops).
@@ -32,5 +32,16 @@ describe("guessCategory (search text → kind of task)", () => {
     expect(guess("")).toBeNull();
     expect(guess("тусламж хэрэгтэй")).toBeNull();
     expect(guessCategory("Буйдан зөөх", {})).toBeNull();
+  });
+  it("reads Mongolian typed in Latin letters", () => {
+    expect(latinToCyrillic("khuns avchrah")).toBe("хунс авчрах");
+    expect(latinToCyrillic("tsorgo")).toBe("цорго");
+    expect(guess("khuns avchraad ireerei")).toBe("shop");
+    expect(guess("suu avah")).toBe("shop"); // u → у, folded with ү
+    expect(guess("buidan zooh")).toBe("carry"); // ө typed as o
+    expect(guess("bichig barimt hurgeh")).toBe("deliver");
+    expect(guess("tsorgo zasah")).toBe("repair");
+    expect(guess("assemble a wardrobe")).toBe("repair"); // English words still match as typed
+    expect(guess("hello there")).toBeNull();
   });
 });

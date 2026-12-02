@@ -37,10 +37,22 @@ import { restrictedItem } from "@/lib/restricted-items";
 import { ArrowLeft, ChevronDown, Info, Lock, MapPin, PencilLine, Sparkles, User, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useActionState, useEffect, useRef, useState } from "react";
+import { Fragment, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { postTask, type PostState } from "./actions";
 
-import { CONTACTLESS_KINDS, STEPS, digits, fromSaved, startString, twoPlaces, type Draft, type InviteTarget } from "./post-draft";
+import {
+  CONTACTLESS_KINDS,
+  STEPS,
+  SUBSTITUTES,
+  digits,
+  stepIndex,
+  stepsFor,
+  fromSaved,
+  startString,
+  twoPlaces,
+  type Draft,
+  type InviteTarget,
+} from "./post-draft";
 import { PostEffortStep } from "./post-effort-step";
 import { PostLocationStep } from "./post-location-step";
 export type { Draft, InviteTarget } from "./post-draft";
@@ -123,7 +135,7 @@ export function PostFlow({
   /** Photos uploaded while filling in (not part of the saved draft: uploads expire after a day). */
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const kinds = CATEGORIES.filter((c) => live.includes(c.id) && (!invite || invite.categories.includes(c.id)));
-  const [step, setStep] = useState(startStep);
+  const [step, setStep] = useState(() => stepIndex(stepsFor(d.category), startStep));
   const heading = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(() => Date.now());
   // a server error belongs to the draft it was about: once the person changes anything, it goes
@@ -131,7 +143,7 @@ export function PostFlow({
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [state, action] = useActionState<PostState, FormData>(async (previous, form) => {
     const result = await postTask(previous, form);
-    if (result.step !== undefined) setStep(result.step);
+    if (result.step !== undefined) setStep(stepIndex(stepsFor(String(form.get("category")) as CategoryId), result.step));
     setErrorFor(result.error ? draftNow.current : null);
     if (result.dealId) {
       try {
@@ -259,7 +271,15 @@ export function PostFlow({
   const heldItems = heldItemBudget(itemBudget, details.budgetBuffer, cfg);
   const total = fee + heldItems + serviceFee;
   const savedMatch = saved.find((a) => a.address === d.address.trim());
+  const steps = stepsFor(d.category);
+  const quick = steps.length < STEPS.length;
+  const showing = steps[step];
+  /** The places and time: their own screen, or under "what" on a quick kind. */
+  const whereOn = showing === "where" || (quick && showing === "what");
   const brief = d.description;
+  /** Shopping: the "if it's missing" line goes into the request text, so the helper sees it with the list. */
+  const subLine = buys && d.substitute ? t(`post.substitute.line.${d.substitute}`) : "";
+  const posted = subLine && (brief + "\n" + subLine).length <= cfg.descriptionMax ? `${brief.trimEnd()}\n${subLine}` : brief;
   const restricted = restrictedItem(brief);
   const title = d.customTitle && d.title.trim() ? d.title : titleFromBrief(brief, cfg.titleMax);
   const arrivalSummary = [
@@ -271,9 +291,9 @@ export function PostFlow({
     .join(" · ");
 
   let reason: string | null = null;
-  if (STEPS[step] === "what" && !brief.trim()) reason = t("task.reasonWhat");
-  if (STEPS[step] === "what" && pendingCondition.trim()) reason = t("conditions.finishAdding");
-  if (STEPS[step] === "where") {
+  if (showing === "what" && !brief.trim()) reason = t("task.reasonWhat");
+  if (showing === "what" && pendingCondition.trim()) reason = t("conditions.finishAdding");
+  if (whereOn && !reason) {
     if (!d.address.trim()) reason = t("task.reasonWhere");
     else if (d.when !== "now" && d.when !== "flexible" && (!start || (parseUbLocal(start) ?? 0) <= now)) reason = t("task.reasonTime");
     else if (buys && d.buyForMe && itemBudget <= 0) reason = t("task.reasonBudget");
@@ -281,8 +301,8 @@ export function PostFlow({
     else if (buys && d.buyForMe && itemBudget > cfg.maxItemBudget)
       reason = t("post.reason.overItems", { amount: fmtMoney(cfg.maxItemBudget) });
   }
-  if (STEPS[step] === "review" && belowMin) reason = t("post.reason.fee", { amount: fmtMoney(minFee) });
-  if (STEPS[step] === "review" && overMax) reason = t("post.reason.overMax", { amount: fmtMoney(cfg.maxJobTotal) });
+  if (showing === "review" && belowMin) reason = t("post.reason.fee", { amount: fmtMoney(minFee) });
+  if (showing === "review" && overMax) reason = t("post.reason.overMax", { amount: fmtMoney(cfg.maxJobTotal) });
 
   // fee-only (docs/decisions.md 2026-11-18): the app takes only our fee; the helper is paid directly
   const direct = cfg.payMode === "direct";
@@ -311,7 +331,7 @@ export function PostFlow({
       className="flex flex-1 flex-col gap-5"
       onSubmit={(event) => {
         // Enter in an address field advances the form; only the review step can post the task.
-        if (STEPS[step] !== "review") {
+        if (showing !== "review") {
           event.preventDefault();
           if (!reason) setStep(step + 1);
         }
@@ -342,17 +362,17 @@ export function PostFlow({
             </button>
           )}
           <span className="text-meta font-semibold text-ink-2 tabular-nums">
-            {step + 1} / {STEPS.length}
+            {step + 1} / {steps.length}
           </span>
         </div>
         <span aria-hidden className="h-1 overflow-hidden rounded-full bg-line">
           <span
             className="block h-full rounded-full bg-brand transition-[width] duration-300"
-            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+            style={{ width: `${((step + 1) / steps.length) * 100}%` }}
           />
         </span>
         <h1 ref={heading} className="scroll-mt-24 text-heading font-bold leading-tight tracking-tight">
-          {t(`task.steps.${STEPS[step]}`)}
+          {t(`task.steps.${showing}`)}
         </h1>
         {invite && (
           <p className="flex items-center gap-2.5 rounded-card bg-brand-bg p-3 text-small text-brand-ink">
@@ -365,7 +385,7 @@ export function PostFlow({
       {/* every answer travels with the final submit */}
       <input type="hidden" name="category" value={d.category} />
       <input type="hidden" name="title" value={title} />
-      <input type="hidden" name="description" value={brief} />
+      <input type="hidden" name="description" value={posted} />
       <input type="hidden" name="pickup" value={twoPoint ? d.pickup : ""} />
       <input type="hidden" name="address" value={d.address} />
       <input type="hidden" name="scheduledAt" value={start} />
@@ -381,7 +401,7 @@ export function PostFlow({
       <input type="hidden" name="inviteOpenAfter" value={invite && openAfter ? "on" : ""} />
       <input type="hidden" name="photos" value={categoryTrust(d.category) === "care" ? "[]" : JSON.stringify(photos.map((p) => p.id))} />
 
-      {STEPS[step] === "type" && (
+      {showing === "type" && (
         <div className="flex flex-col gap-2.5" role="radiogroup" aria-label={t("task.steps.type")}>
           {kinds.map((c, i) => {
             const on = d.category === c.id;
@@ -423,7 +443,7 @@ export function PostFlow({
         </div>
       )}
 
-      {STEPS[step] === "what" && (
+      {showing === "what" && (
         <>
           <button
             type="button"
@@ -457,35 +477,55 @@ export function PostFlow({
           />
           {/* the terms don't allow buying these for others: say so while they type, never block (2026-12-02) */}
           {restricted && <Note tone="warn">{t(`post.restricted.${restricted}`)}</Note>}
-          <fieldset>
-            <legend className="mb-2 text-small font-semibold">{t("varietyLabel")}</legend>
-            <div className="flex flex-wrap gap-2">
-              {JOB_VARIETIES[d.category].map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={d.variety === id}
-                  className={chipClass(d.variety === id)}
-                  onClick={() => set("variety", d.variety === id ? undefined : id)}
-                >
-                  {t(`varieties.${id}`)}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <ConditionPicker
-            variety={d.variety}
-            category={d.category}
-            value={d.require ?? {}}
-            onChange={(value) => set("require", value)}
-            pending={pendingCondition}
-            setPending={setPendingCondition}
-          />
-          {/* no pictures on care tasks (children, elders) */}
-          {categoryTrust(d.category) !== "care" && <TaskPhotoPicker value={photos} onChange={setPhotos} />}
-          {categoryTrust(d.category) === "care" && (
-            <Note tone="warn">{t(d.category === "eldercare" ? "care.scopeElder" : "care.scopeChild")}</Note>
+          {buys && (
+            <fieldset>
+              <legend className="mb-2 text-small font-semibold">{t("post.substitute.label")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {SUBSTITUTES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={d.substitute === id}
+                    className={chipClass(d.substitute === id)}
+                    onClick={() => set("substitute", d.substitute === id ? undefined : id)}
+                  >
+                    {t(`post.substitute.${id}`)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
           )}
+          <MoreOptions quick={quick} label={t("post.moreOptions")}>
+            <fieldset>
+              <legend className="mb-2 text-small font-semibold">{t("varietyLabel")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {JOB_VARIETIES[d.category].map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={d.variety === id}
+                    className={chipClass(d.variety === id)}
+                    onClick={() => set("variety", d.variety === id ? undefined : id)}
+                  >
+                    {t(`varieties.${id}`)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <ConditionPicker
+              variety={d.variety}
+              category={d.category}
+              value={d.require ?? {}}
+              onChange={(value) => set("require", value)}
+              pending={pendingCondition}
+              setPending={setPendingCondition}
+            />
+            {/* no pictures on care tasks (children, elders) */}
+            {categoryTrust(d.category) !== "care" && <TaskPhotoPicker value={photos} onChange={setPhotos} />}
+            {categoryTrust(d.category) === "care" && (
+              <Note tone="warn">{t(d.category === "eldercare" ? "care.scopeElder" : "care.scopeChild")}</Note>
+            )}
+          </MoreOptions>
           <details className="group text-meta text-ink-2">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2">
               <Info aria-hidden size={15} />
@@ -497,7 +537,7 @@ export function PostFlow({
         </>
       )}
 
-      {STEPS[step] === "where" && (
+      {whereOn && (
         <>
           <PostLocationStep d={d} setD={setD} saved={saved} recent={recent} arrivalSummary={arrivalSummary} />
           <PostEffortStep
@@ -515,7 +555,7 @@ export function PostFlow({
         </>
       )}
 
-      {STEPS[step] === "review" && (
+      {showing === "review" && (
         <>
           {startStep === STEPS.indexOf("review") && <Note tone="info">{t("task.repeatNote")}</Note>}
           <div className="flex flex-col gap-2 rounded-card bg-bg shadow-card p-4">
@@ -523,7 +563,7 @@ export function PostFlow({
               <h2 className="text-meta font-semibold text-ink-2">{t("addressEntry.reviewRequest")}</h2>
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => setStep(steps.indexOf("what"))}
                 aria-label={t("addressEntry.editRequest")}
                 className="flex min-h-11 items-center gap-1.5 text-meta font-semibold text-brand-ink"
               >
@@ -548,7 +588,7 @@ export function PostFlow({
               <h2 className="text-meta font-semibold text-ink-2">{t("addressEntry.reviewPlaces")}</h2>
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(stepIndex(steps, STEPS.indexOf("where")))}
                 aria-label={t("addressEntry.editPlaces")}
                 className="flex min-h-11 items-center gap-1.5 text-meta font-semibold text-brand-ink"
               >
@@ -728,7 +768,7 @@ export function PostFlow({
               <ArrowLeft aria-hidden size={20} />
             </button>
           )}
-          {STEPS[step] === "review" ? (
+          {showing === "review" ? (
             <SubmitButton className={`${btn.primary} flex-1`} disabled={!!reason || Boolean(state.dealId)}>
               {t("task.confirm", { amount: fmtMoney(direct ? fee : total) })}
             </SubmitButton>
@@ -738,7 +778,7 @@ export function PostFlow({
             </button>
           )}
         </div>
-        {STEPS[step] === "review" && (
+        {showing === "review" && (
           <p className="text-center text-caption text-ink-2">
             {t("task.terms")}{" "}
             <Link href="/help" className="underline underline-offset-2">
@@ -748,5 +788,19 @@ export function PostFlow({
         )}
       </div>
     </form>
+  );
+}
+
+/** Quick kinds keep the extras one tap away, closed; the full flow shows them as before. */
+function MoreOptions({ quick, label, children }: { quick: boolean; label: string; children: ReactNode }) {
+  if (!quick) return <>{children}</>;
+  return (
+    <details className="group flex flex-col gap-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-meta font-semibold text-brand-ink">
+        {label}
+        <ChevronDown aria-hidden size={14} className="group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-5 pt-2">{children}</div>
+    </details>
   );
 }
