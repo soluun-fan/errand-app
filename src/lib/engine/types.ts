@@ -471,7 +471,8 @@ export type Command =
   | { type: "handover" } // goods: seller handed the item over
   | { type: "confirm" }
   | { type: "dispute"; reason: string; note?: string }
-  | { type: "resolve"; outcome: DisputeOutcome; refund?: number } // Ops; `refund` (of the helper's fee) for a split
+  // Ops; `refund` (of the helper's fee) for a split; `urgent`: a safety or fraud case, decided without waiting for the helper's reply
+  | { type: "resolve"; outcome: DisputeOutcome; refund?: number; urgent?: boolean }
   | { type: "dispute_reply"; note: string } // the helper answers a dispute, once
   | { type: "auto_release" };
 

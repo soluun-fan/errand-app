@@ -627,3 +627,7 @@ Owner: "yes on disputes", with a 12-hour reply window for the helper. The terms 
 - These kinds show what, where and when on one screen (type → what → review). The kind of job, conditions and photos sit behind "More options", closed. The server action is unchanged (`stepsFor`/`stepIndex` in `post/post-draft.ts` map its step indexes).
 - Shopping asks what to do if an item is missing (message me / similar / leave it out); the choice is added to the request text as one line.
 - `guessCategory` also reads Mongolian typed in Latin letters ("talh avah" → shop), folding о/ө, у/ү, е/э.
+
+## 2026-12-02 — Ops can skip the helper's reply window for safety or fraud
+
+- Owner said yes: in a safety or fraud dispute Ops can refund or split at once, without waiting out the helper's reply window. A checkbox on the refund and split sheets (shown only while the window is open) sends `urgent` with the `resolve` command. The note is still required, and the audit entry and the `dispute_resolved` event record `urgent`.

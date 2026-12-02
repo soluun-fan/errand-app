@@ -689,6 +689,42 @@ describe("disputes", () => {
     expect(w.get(paid).status).toBe("released");
   });
 
+  it("a safety or fraud case (urgent) refunds or splits at once, only for Ops, and the event says so", () => {
+    const w = new World();
+    const id = toCheck(w);
+    w.do(id, { type: "dispute", reason: "Helper threatened me" }, c1);
+    w.reject(id, { type: "resolve", outcome: "refund", urgent: true }, c1, "FORBIDDEN");
+    w.reject(id, { type: "resolve", outcome: "refund", urgent: true }, h1, "FORBIDDEN");
+    const t = w.do(id, { type: "resolve", outcome: "refund", urgent: true }, admin());
+    expect(w.get(id).status).toBe("refunded");
+    expect(w.get(id).heldAmount).toBe(0);
+    expect(t.events.find((e) => e.code === "dispute_resolved")?.data).toMatchObject({ outcome: "refund", urgent: 1 });
+    expect(w.bal(ext("c1"))).toBe(0); // everything back to the customer
+
+    // a split: the helper gets exactly 1,000₮ less than on a plain release, and nothing stays held
+    const released = toCheck(w);
+    w.do(released, { type: "dispute", reason: "Done badly" }, c1);
+    const before = w.bal(payable("h1"));
+    w.do(released, { type: "resolve", outcome: "release" }, admin());
+    const fullPay = w.bal(payable("h1")) - before;
+    const split = toCheck(w);
+    w.do(split, { type: "dispute", reason: "Fake receipt" }, c1);
+    const mid = w.bal(payable("h1"));
+    w.do(split, { type: "resolve", outcome: "split", refund: 1000, urgent: true }, admin());
+    expect(w.get(split).status).toBe("released");
+    expect(w.get(split).heldAmount).toBe(0);
+    expect(w.bal(payable("h1")) - mid).toBe(fullPay - 1000);
+  });
+
+  it("urgent is recorded only when the reply window was really skipped", () => {
+    const w = new World();
+    const id = toCheck(w);
+    w.do(id, { type: "dispute", reason: "Task not done" }, c1);
+    w.do(id, { type: "dispute_reply", note: "I did it, see the photos" }, h1);
+    const t = w.do(id, { type: "resolve", outcome: "refund", urgent: true }, admin());
+    expect(t.events.find((e) => e.code === "dispute_resolved")?.data).not.toHaveProperty("urgent");
+  });
+
   it("only the assigned helper replies, once, with a real note", () => {
     const w = new World();
     const id = toCheck(w);

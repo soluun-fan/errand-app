@@ -53,6 +53,14 @@ export default async function OpsDisputesPage() {
           .filter((x) => x.amount > 0 && x.amount < feeNet);
         const canSplit = deal.payMode !== "direct" && presets.length > 0;
         const replyUntil = disputeReplyUntil(deal);
+        // still inside the helper's reply window: Ops can skip it for a safety or fraud case (2026-12-02)
+        const waiting = !deal.dispute?.reply && replyUntil !== null && replyUntil > now;
+        const urgentBox = waiting && (
+          <label className="flex items-start gap-2 text-body">
+            <input type="checkbox" name="urgent" className="mt-1" />
+            <span>{t("opsDisputes.urgent")}</span>
+          </label>
+        );
         const reply = deal.dispute?.reply ?? null;
         return (
           <Card key={deal.id}>
@@ -119,6 +127,7 @@ export default async function OpsDisputesPage() {
                 body={t("opsDisputes.refundBody", { amount: fmtMoney(deal.heldAmount), name: customerName })}
                 confirmLabel={t("opsDisputes.refund")}
               >
+                {urgentBox}
                 {note}
               </ConfirmSheet>
               {canSplit && (
@@ -140,6 +149,7 @@ export default async function OpsDisputesPage() {
                       </label>
                     ))}
                   </fieldset>
+                  {urgentBox}
                   {note}
                 </ConfirmSheet>
               )}

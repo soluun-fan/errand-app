@@ -1418,10 +1418,15 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
       const dispute = d.dispute;
       if (dispute === null) fail("INVARIANT_BROKEN", `Disputed deal ${d.id} has no dispute record`);
       // the helper gets their say first (2026-12-02): taking money from them waits for their reply or the
-      // window; paying them never waits
+      // window; paying them never waits. A safety or fraud case (`urgent`, owner 2026-12-02) doesn't wait either.
+      // `skipped`: the window was really open and Ops decided anyway, so the record never says "urgent" for nothing
+      let skipped = false;
       if (cmd.outcome !== "release" && d.type === "errand") {
         const until = disputeReplyUntil(d);
-        if (until !== null && ctx.now < until) fail("ILLEGAL_TRANSITION", "The helper can still reply to this dispute");
+        if (until !== null && ctx.now < until) {
+          if (cmd.urgent !== true) fail("ILLEGAL_TRANSITION", "The helper can still reply to this dispute");
+          skipped = true;
+        }
       }
       let refundAmount: number | null = null;
       if (cmd.outcome === "release") {
@@ -1439,7 +1444,11 @@ export function apply(deal: Deal, cmd: Command, ctx: Ctx): Transition {
         { outcome: cmd.outcome, decidedBy: u.id, decidedAt: ctx.now },
         refundAmount === null ? {} : { refundAmount },
       );
-      tx.ev("dispute_resolved", refundAmount === null ? { outcome: cmd.outcome } : { outcome: cmd.outcome, refund: refundAmount });
+      tx.ev("dispute_resolved", {
+        outcome: cmd.outcome,
+        ...(refundAmount === null ? {} : { refund: refundAmount }),
+        ...(skipped ? { urgent: 1 } : {}),
+      });
       break;
     }
 

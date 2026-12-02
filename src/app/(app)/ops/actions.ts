@@ -610,10 +610,23 @@ export async function resolveDisputeAction(_prev: ActionResult, form: FormData):
   // a split (2026-12-02): this much of the helper's fee goes back to the customer; the engine checks the range
   const refund = outcome === "split" ? Number(String(form.get("refund") ?? "").replace(/[^\d]/g, "")) : undefined;
   if (outcome === "split" && !(Number.isSafeInteger(refund) && (refund as number) > 0)) return { error: t("opsDisputes.badSplit") };
+  // safety or fraud (2026-12-02): refund or split now, without waiting for the helper's reply; the note says why
+  const urgent = outcome !== "release" && form.get("urgent") === "on";
   const db = createAdminClient();
   try {
-    const r = await runCommand(db, dealId, { type: "resolve", outcome, refund }, { kind: "user", id: viewer.profile.id, role: "admin" });
-    await audit(viewer.profile.id, "dispute.resolved", dealId, refund === undefined ? { outcome, note } : { outcome, note, refund });
+    const r = await runCommand(
+      db,
+      dealId,
+      { type: "resolve", outcome, refund, urgent },
+      { kind: "user", id: viewer.profile.id, role: "admin" },
+    );
+    await audit(viewer.profile.id, "dispute.resolved", dealId, {
+      outcome,
+      note,
+      ...(refund === undefined ? {} : { refund }),
+      // only when the reply window was really skipped (the engine's event says so)
+      ...(r.events.some((e) => e.code === "dispute_resolved" && e.data?.urgent === 1) ? { urgent: true } : {}),
+    });
     // a refund (or the unspent item budget on a release) is sent to wire now; the tick retries it
     await runRefunds(dealId).catch((e) => console.error("refund after dispute failed", e));
     if (r.deal.type === "errand") {

@@ -159,7 +159,13 @@ export function describeEvent(code: string, data: Record<string, unknown>, t: T,
     case "disputed":
       return t("event.disputed", { reason: disputeReasonLabel(String(data.reason ?? ""), t) });
     case "dispute_resolved":
-      return t(data.outcome === "refund" ? "event.dispute_resolved_refund" : "event.dispute_resolved_release");
+      return t(
+        data.outcome === "refund"
+          ? "event.dispute_resolved_refund"
+          : data.outcome === "split"
+            ? "event.dispute_resolved_split"
+            : "event.dispute_resolved_release",
+      );
     case "rated":
       return t("event.rated", { stars: Number(data.stars ?? 0) });
     case "started":
