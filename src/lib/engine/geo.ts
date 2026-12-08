@@ -23,3 +23,13 @@ export function straightKm(a: LatLngLike, b: LatLngLike): number {
 export function roadKm(a: LatLngLike, b: LatLngLike): number {
   return Math.round(straightKm(a, b) * ROAD_FACTOR * 10) / 10;
 }
+
+/**
+ * Road distance along a route: pickup → stops → drop-off, leg by leg (2026-12-08, multi-stop
+ * errands). Each leg is rounded like `roadKm`, so a two-point route equals `roadKm(a, b)`.
+ */
+export function routeKm(points: readonly LatLngLike[]): number {
+  let km = 0;
+  for (let i = 1; i < points.length; i++) km += roadKm(points[i - 1], points[i]);
+  return Math.round(km * 10) / 10;
+}

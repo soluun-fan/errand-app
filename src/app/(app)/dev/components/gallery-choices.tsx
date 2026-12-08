@@ -41,6 +41,7 @@ export function GalleryPosting() {
     <TaskBrief category="shop" value={message} title={title} titleValue={customTitle ?? title} maxLength={500} titleMax={40} onChange={setMessage} onTitleChange={setCustomTitle} />
     <AddressInput label={t("task.drop")} hint={t("addressEntry.destinationHelp")} placeholder={t("addressEntry.destinationExample")} value={address} pin={pin}
       choices={[{ id: "sample-home", kind: "home", label: t("task.saved.home"), address: "Sample building 45" }]}
-      onChange={(value) => { setAddress(value); setPin(null); }} onChoose={(choice) => { setAddress(choice.address); setPin(null); }} onPinChange={setPin} />
+      onChange={(value) => { setAddress(value); setPin(null); }} onChoose={(choice) => { setAddress(choice.address); setPin(null); }} onPinChange={setPin}
+      onPlace={(value, at) => { setAddress(value); setPin(at); }} />
   </div>;
 }

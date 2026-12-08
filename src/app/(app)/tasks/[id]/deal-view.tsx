@@ -601,6 +601,11 @@ export function DealView(p: DealViewProps) {
             ...(deal.pickupAddress
               ? [{ key: "pickup", kind: "pickup" as const, children: <AddressBox label={t("task.pickup")} address={deal.pickupAddress} /> }]
               : []),
+            ...(deal.details.stops ?? []).map((s, i) => ({
+              key: `stop-${i}`,
+              kind: "pickup" as const,
+              children: <AddressBox label={t("route.stopN", { n: i + 1 })} address={s.address} />,
+            })),
             {
               key: "drop",
               kind: "drop" as const,

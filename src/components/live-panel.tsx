@@ -7,7 +7,7 @@ import { TaskMap, type MapMarker } from "@/components/task-map";
 import { btn } from "@/components/ui";
 import { fmtClock } from "@/lib/format";
 import { freshPosition, type JobLocation } from "@/lib/location-rules";
-import { googleDirectionsUrl } from "@/lib/maps";
+import { googleDirectionsUrl, routeWaypoints } from "@/lib/maps";
 import type { LiveTask } from "@/lib/live-task";
 
 const square = "press flex h-14 w-14 flex-none items-center justify-center rounded-cta border border-line bg-bg text-ink";
@@ -66,7 +66,7 @@ export function LivePanel({
           // the helper sees their own position and the way there; a tap opens Google Maps directions
           showMe={helper}
           routeFromMe={helper}
-          openUrl={helper ? googleDirectionsUrl(deal.location ?? deal.address, deal.pickupLocation ?? deal.pickupAddress) : undefined}
+          openUrl={helper ? googleDirectionsUrl(deal.location ?? deal.address, routeWaypoints(deal)) : undefined}
         />
       ) : (
         <div aria-hidden className="flex min-h-0 flex-1 items-center justify-center bg-fill text-ink-3">

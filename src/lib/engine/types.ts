@@ -14,8 +14,23 @@ export type Mode = "now" | "schedule";
 export type Lift = "yes" | "no" | "unknown";
 
 /** Task details that drive the system price and eligibility (docs/rules.md, DESIGN §8.2). */
+/**
+ * A place the helper passes between the pickup and the drop-off (another shop, a second
+ * address). Only with a pickup; the pin is optional, like the other two (2026-12-08).
+ */
+export interface RouteStop {
+  address: string;
+  lat: number | null;
+  lng: number | null;
+}
+
 export interface ErrandDetails {
   variety?: JobVariety;
+  /**
+   * Stops between the pickup and the drop-off, in order (at most MAX_STOPS). Absent on older tasks
+   * and on one-place tasks. Exact addresses: shown only to the matched helper, like the other two.
+   */
+  stops?: RouteStop[];
   /** Distance pickup → drop-off: from the two pins when both are set, else the customer's estimate; 0 for single-location tasks. */
   km: number;
   entrance: string | null;

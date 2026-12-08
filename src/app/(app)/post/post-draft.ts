@@ -1,25 +1,37 @@
 import type { Pin } from "@/components/pin-map";
 import type { AddressKind, SavedAddress } from "@/lib/addresses";
-import { TWO_POINT_CATEGORIES, type CategoryId, type Lift, type TaskConditions } from "@/lib/engine";
+import {
+  MAX_STOPS,
+  MULTI_STOP_CATEGORIES,
+  TWO_POINT_CATEGORIES,
+  type CategoryId,
+  type Lift,
+  type RouteStop,
+  type TaskConditions,
+} from "@/lib/engine";
 import { type JobVariety } from "@/lib/engine/job-varieties";
 import { toUbLocal } from "@/lib/format";
 import type { LucideIcon } from "lucide-react";
 import { Briefcase, House, MapPin } from "lucide-react";
 
-/** One decision per screen (redesign): kind of task → what exactly → where & when → review. */
-export const STEPS = ["type", "what", "where", "review"] as const;
+/**
+ * One decision per screen (redesign; 2026-12-08 audit U1: "where & when" was ~15 decisions on one
+ * screen): kind of task → what exactly (with the shopping money) → where → when & how long → review.
+ */
+export const STEPS = ["type", "what", "where", "when", "review"] as const;
 export type StepName = (typeof STEPS)[number];
 /**
- * Quick kinds (2026-12-02, owner: shopping, delivery, rubbish): what and where on one screen,
- * the extras (kind of job, conditions, photos) behind "More options". The server action is the same.
+ * Quick kinds (2026-12-02, owner: shopping, delivery, rubbish): no screen of their own for the time —
+ * "now" and the usual length, changeable in one line on the places screen; the extras (kind of job,
+ * conditions, photos) behind "More options". The server action is the same.
  */
 export const QUICK_KINDS: readonly CategoryId[] = ["shop", "deliver", "trash"];
-const QUICK_STEPS: readonly StepName[] = ["type", "what", "review"];
+const QUICK_STEPS: readonly StepName[] = ["type", "what", "where", "review"];
 export const stepsFor = (category: CategoryId): readonly StepName[] => (QUICK_KINDS.includes(category) ? QUICK_STEPS : STEPS);
-/** The screen showing a full-flow step index (server errors and links use those); a merged step lands on "what". */
+/** The screen showing a full-flow step index (server errors and links use those); a merged step lands on "where". */
 export function stepIndex(steps: readonly StepName[], full: number): number {
   const i = steps.indexOf(STEPS[full] ?? "review");
-  return i >= 0 ? i : steps.indexOf("what");
+  return i >= 0 ? i : steps.indexOf("where");
 }
 /** What the helper does when an item is missing; added to the request as one line (shopping). */
 export const SUBSTITUTES = ["call", "similar", "skip"] as const;
@@ -78,6 +90,8 @@ export interface Draft {
   pickupPin: Pin | null;
   /** One place or two (pickup → drop-off), chosen by the customer; unset = the kind's usual (2026-11-26). */
   places?: 1 | 2;
+  /** Stops between the pickup and the drop-off, in order (2026-12-08; route kinds only). */
+  stops?: DraftStop[];
   /** "Choose for me": pick the best applicant if I haven't chosen in a few minutes. */
   autoPick: boolean;
   /** Shopping: if an item is missing. Unset = say nothing. */
@@ -98,6 +112,25 @@ export function fromSaved(a: SavedAddress): Partial<Draft> {
     pin: a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null,
   };
 }
+
+/** A stop as the form holds it: its text and optional pin. */
+export interface DraftStop {
+  address: string;
+  pin: Pin | null;
+}
+
+/** The stops the task is posted with: only on a route, only those with an address. */
+export function routeStops(d: Pick<Draft, "places" | "category" | "stops">): RouteStop[] {
+  if (!twoPlaces(d) || !MULTI_STOP_CATEGORIES.includes(d.category)) return [];
+  return (d.stops ?? [])
+    .filter((s) => s.address.trim() !== "")
+    .slice(0, MAX_STOPS)
+    .map((s) => ({ address: s.address.trim(), lat: s.pin?.lat ?? null, lng: s.pin?.lng ?? null }));
+}
+
+/** Can another stop go on this route? */
+export const canAddStop = (d: Pick<Draft, "places" | "category" | "stops">): boolean =>
+  twoPlaces(d) && MULTI_STOP_CATEGORIES.includes(d.category) && (d.stops ?? []).length < MAX_STOPS;
 
 /** Does this task have a pickup and a drop-off? The customer's choice, else the kind's usual. */
 export const twoPlaces = (d: Pick<Draft, "places" | "category">): boolean =>

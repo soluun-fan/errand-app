@@ -79,6 +79,10 @@ export const DetailsInput = z
     autoPick: z.boolean(),
     minutes: z.number().int(),
     tools: z.boolean(),
+    // stops between the pickup and the drop-off (the engine checks the kind, the count and the pins)
+    stops: z
+      .array(z.object({ address: z.string().max(200), lat: z.number().finite().nullable(), lng: z.number().finite().nullable() }))
+      .max(10),
     // the customer's conditions for the helper (docs/decisions.md 2026-11-18 "Task conditions")
     require: z
       .object({
@@ -144,7 +148,13 @@ export const ProofSubmitInput = z.object({
  * server POSTs to this address on every notification, so only these hosts are accepted — never an
  * arbitrary or internal address.
  */
-const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^web\.push\.apple\.com$/,
+  /\.push\.apple\.com$/,
+  /\.notify\.windows\.com$/,
+];
 export const isPushHost = (endpoint: string): boolean => {
   try {
     const u = new URL(endpoint);

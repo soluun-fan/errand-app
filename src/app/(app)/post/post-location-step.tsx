@@ -8,9 +8,11 @@ import { chipClass, field, fieldLabel } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import type { SavedAddress } from "@/lib/addresses";
 
+import type { Pin } from "@/components/pin-map";
+import { MAX_STOPS, MULTI_STOP_CATEGORIES } from "@/lib/engine";
 import { Check, DoorClosed, Plus } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
-import { CONTACTLESS_KINDS, KIND_ICON, digits, fromSaved, twoPlaces, type Draft } from "./post-draft";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { CONTACTLESS_KINDS, KIND_ICON, canAddStop, digits, fromSaved, twoPlaces, type Draft } from "./post-draft";
 
 /** Floor as typed, digits only and at most 60 (the engine refuses more). */
 const floorInput = (raw: string) => {
@@ -26,12 +28,15 @@ export function PostLocationStep({
   saved,
   recent,
   arrivalSummary,
+  distance,
 }: {
   d: Draft;
   setD: Dispatch<SetStateAction<Draft>>;
   saved: SavedAddress[];
   recent: string[];
   arrivalSummary: string;
+  /** The trip's length and the way back, under the route. */
+  distance: ReactNode;
 }) {
   const t = useT();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -87,31 +92,20 @@ export function PostLocationStep({
       }
       onChoose={(choice) => chooseAddress(choice)}
       onPinChange={(pin) => set("pin", pin)}
+      onPlace={(address, pin) =>
+        setD((x) => ({ ...x, address, pin, entrance: "", floor: "", unit: "", lift: null, note: "", saveAs: "", showDetails: false }))
+      }
     />
   );
+  const stops = twoPoint && MULTI_STOP_CATEGORIES.includes(d.category) ? (d.stops ?? []) : [];
+  const setStop = (i: number, patch: { address?: string; pin?: Pin | null }) =>
+    setD((x) => ({ ...x, stops: (x.stops ?? []).map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
+  const lastPin = (i: number): Pin | null => (i === 0 ? d.pickupPin : (stops[i - 1]?.pin ?? d.pickupPin));
   return (
     <>
       <p className="-mt-2 text-small leading-relaxed text-ink-2">{t("addressEntry.intro")}</p>
-      {/* one place or pickup → drop-off: the customer decides; the kind only sets the usual (2026-11-26) */}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-body font-medium text-ink-2">{t("addressEntry.placesLabel")}</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-fill p-1" role="radiogroup" aria-label={t("addressEntry.placesLabel")}>
-          {([1, 2] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={twoPoint === (n === 2)}
-              onClick={() => setD((x) => ({ ...x, places: n, ...(n === 1 ? { roundTrip: false } : {}) }))}
-              className={`min-h-11 rounded-full text-body font-semibold ${twoPoint === (n === 2) ? "bg-bg text-ink shadow-float" : "text-ink-2"}`}
-            >
-              {t(n === 1 ? "addressEntry.placesOne" : "addressEntry.placesTwo")}
-            </button>
-          ))}
-        </div>
-      </fieldset>
       {twoPoint ? (
-        // pickup → drop-off as one route: two stops joined by a line
+        // pickup → stops → drop-off as one route, joined by a line (2026-12-08: as many places as the job has)
         <div className="rounded-card bg-bg p-4 shadow-card">
           <RouteStops
             stops={[
@@ -135,16 +129,83 @@ export function PostLocationStep({
                     }
                     onChoose={(choice) => chooseAddress(choice, true)}
                     onPinChange={(pin) => set("pickupPin", pin)}
+                    onPlace={(pickup, pickupPin) => setD((x) => ({ ...x, pickup, pickupPin }))}
                   />
                 ),
               },
+              ...stops.map((stop, i) => ({
+                key: `stop-${i}`,
+                kind: "pickup" as const,
+                children: (
+                  <AddressInput
+                    rail
+                    label={t("route.stopN", { n: i + 1 })}
+                    hint={t("route.stopHelp")}
+                    placeholder={t("route.stopExample")}
+                    value={stop.address}
+                    pin={stop.pin}
+                    kind="pickup"
+                    choices={addressChoices}
+                    other={lastPin(i) ? { ...(lastPin(i) as Pin), kind: "pickup" } : null}
+                    onChange={(address) => setStop(i, { address, ...(address.trim() !== stop.address.trim() ? { pin: null } : {}) })}
+                    onChoose={(choice) => {
+                      const a = saved.find((s) => s.id === choice.id);
+                      setStop(i, { address: choice.address, pin: a?.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng } : null });
+                    }}
+                    onPinChange={(pin) => setStop(i, { pin })}
+                    onPlace={(address, pin) => setStop(i, { address, pin })}
+                    onRemove={() => setD((x) => ({ ...x, stops: (x.stops ?? []).filter((_, j) => j !== i) }))}
+                    removeLabel={t("route.removeStop", { n: i + 1 })}
+                  />
+                ),
+              })),
+              ...(canAddStop(d)
+                ? [
+                    {
+                      key: "add-stop",
+                      kind: "pickup" as const,
+                      children: (
+                        <button
+                          type="button"
+                          onClick={() => setD((x) => ({ ...x, stops: [...(x.stops ?? []), { address: "", pin: null }] }))}
+                          className="flex min-h-11 flex-col items-start justify-center text-left"
+                        >
+                          <span className="flex items-center gap-1.5 text-meta font-semibold text-brand-ink">
+                            <Plus aria-hidden size={16} />
+                            {t("route.addStop")}
+                          </span>
+                          <span className="text-caption text-ink-2">{t("route.addStopHint", { n: MAX_STOPS + 2 })}</span>
+                        </button>
+                      ),
+                    },
+                  ]
+                : []),
               { key: "drop", kind: "drop", children: dropInput },
             ]}
           />
+          <button
+            type="button"
+            onClick={() => setD((x) => ({ ...x, places: 1, roundTrip: false, stops: [] }))}
+            className="mt-2 min-h-11 text-meta text-ink-2 underline underline-offset-2"
+          >
+            {t("route.onlyOne")}
+          </button>
         </div>
       ) : (
-        dropInput
+        <>
+          {dropInput}
+          {/* any kind may start somewhere else (2026-11-26): one tap adds the pickup, never a question up front */}
+          <button
+            type="button"
+            onClick={() => setD((x) => ({ ...x, places: 2 }))}
+            className="-mt-2 flex min-h-11 items-center gap-1.5 self-start text-meta font-semibold text-brand-ink"
+          >
+            <Plus aria-hidden size={16} />
+            {t("route.addPickup")}
+          </button>
+        </>
       )}
+      {twoPoint && distance}
       {d.showDetails || isCarry ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">

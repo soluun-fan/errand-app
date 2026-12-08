@@ -80,6 +80,14 @@ export const categoryTrust = (id: CategoryId): Trust => categoryConfig(id).trust
 // helper travels the same distance again).
 export const TWO_POINT_CATEGORIES: readonly CategoryId[] = ["shop", "deliver", "carry", "other", "escort"];
 
+/**
+ * Kinds whose route may pass extra stops between the pickup and the drop-off (2026-12-08): shopping
+ * at two stores, delivering to several addresses, carrying from two places. Escort stays A → B.
+ */
+export const MULTI_STOP_CATEGORIES: readonly CategoryId[] = ["shop", "deliver", "carry", "other"];
+/** At most this many stops between the pickup and the drop-off (five places in all). */
+export const MAX_STOPS = 3;
+
 /** Flat service fee by task price: the first tier whose `below` is above the price (null = any). */
 export interface FeeTier {
   below: number | null;

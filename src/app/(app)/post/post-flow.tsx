@@ -21,7 +21,7 @@ import {
   heldItemBudget,
   kindFromLabel,
   quoteFee,
-  roadKm,
+  routeKm,
   serviceFeeFor,
   suggestedMinutes,
   suggestedPrice,
@@ -48,12 +48,13 @@ import {
   stepIndex,
   stepsFor,
   fromSaved,
+  routeStops,
   startString,
   twoPlaces,
   type Draft,
   type InviteTarget,
 } from "./post-draft";
-import { PostEffortStep } from "./post-effort-step";
+import { PostDistance, PostEffortStep, PostShopMoney } from "./post-effort-step";
 import { PostLocationStep } from "./post-location-step";
 export type { Draft, InviteTarget } from "./post-draft";
 export function PostFlow({
@@ -216,8 +217,11 @@ export function PostFlow({
   const care = categoryTrust(d.category) === "care";
   const start = startString(d, now);
   const startsAt = start ? (parseUbLocal(start) ?? now) : now;
-  // both pins → distance from the map (same function as the server); otherwise the rough chip
-  const measuredKm = twoPoint && d.pin && d.pickupPin ? roadKm(d.pickupPin, d.pin) : null;
+  // every place pinned → distance along the route (same function as the server); otherwise the rough chip
+  const stops = routeStops(d);
+  const stopPins = stops.flatMap((s) => (s.lat !== null && s.lng !== null ? [{ lat: s.lat, lng: s.lng }] : []));
+  const measuredKm =
+    twoPoint && d.pin && d.pickupPin && stopPins.length === stops.length ? routeKm([d.pickupPin, ...stopPins, d.pin]) : null;
   const tripKm = twoPoint ? (measuredKm ?? d.km) : 0;
   const usualMinutes = cfg.kindMinutes[d.category] ?? cfg.includedMinutes;
   // "About how long?" follows the trip: the usual time plus travel there (and back), unless picked
@@ -245,6 +249,7 @@ export function PostFlow({
     quotedFee: 0,
     counterMax: 0,
     require: d.require ?? {},
+    ...(stops.length > 0 ? { stops } : {}),
   };
   const requestedQuote = quoteFee(d.category, requestedDetails, cfg, startsAt);
   const needTwo = requestedQuote.peopleRequired === 2;
@@ -274,8 +279,9 @@ export function PostFlow({
   const steps = stepsFor(d.category);
   const quick = steps.length < STEPS.length;
   const showing = steps[step];
-  /** The places and time: their own screen, or under "what" on a quick kind. */
-  const whereOn = showing === "where" || (quick && showing === "what");
+  /** The places screen; on a quick kind it also carries the time, folded into one line. */
+  const whereOn = showing === "where";
+  const whenOn = showing === "when" || (quick && showing === "where");
   const brief = d.description;
   /** Shopping: the "if it's missing" line goes into the request text, so the helper sees it with the list. */
   const subLine = buys && d.substitute ? t(`post.substitute.line.${d.substitute}`) : "";
@@ -293,14 +299,16 @@ export function PostFlow({
   let reason: string | null = null;
   if (showing === "what" && !brief.trim()) reason = t("task.reasonWhat");
   if (showing === "what" && pendingCondition.trim()) reason = t("conditions.finishAdding");
-  if (whereOn && !reason) {
-    if (!d.address.trim()) reason = t("task.reasonWhere");
-    else if (d.when !== "now" && d.when !== "flexible" && (!start || (parseUbLocal(start) ?? 0) <= now)) reason = t("task.reasonTime");
-    else if (buys && d.buyForMe && itemBudget <= 0) reason = t("task.reasonBudget");
+  if (showing === "what" && !reason) {
+    if (buys && d.buyForMe && itemBudget <= 0) reason = t("task.reasonBudget");
     // the helper pays for the items first: bigger purchases are paid by the customer at the shop
     else if (buys && d.buyForMe && itemBudget > cfg.maxItemBudget)
       reason = t("post.reason.overItems", { amount: fmtMoney(cfg.maxItemBudget) });
   }
+  if (whereOn && !reason && !d.address.trim()) reason = t("task.reasonWhere");
+  if (whereOn && !reason && (d.stops ?? []).some((s) => !s.address.trim())) reason = t("route.reasonStop");
+  if (whenOn && !reason && d.when !== "now" && d.when !== "flexible" && (!start || (parseUbLocal(start) ?? 0) <= now))
+    reason = t("task.reasonTime");
   if (showing === "review" && belowMin) reason = t("post.reason.fee", { amount: fmtMoney(minFee) });
   if (showing === "review" && overMax) reason = t("post.reason.overMax", { amount: fmtMoney(cfg.maxJobTotal) });
 
@@ -495,6 +503,7 @@ export function PostFlow({
               </div>
             </fieldset>
           )}
+          {buys && <PostShopMoney d={d} setD={setD} cfg={cfg} />}
           <MoreOptions quick={quick} label={t("post.moreOptions")}>
             <fieldset>
               <legend className="mb-2 text-small font-semibold">{t("varietyLabel")}</legend>
@@ -538,22 +547,47 @@ export function PostFlow({
       )}
 
       {whereOn && (
-        <>
-          <PostLocationStep d={d} setD={setD} saved={saved} recent={recent} arrivalSummary={arrivalSummary} />
-          <PostEffortStep
-            d={d}
-            setD={setD}
-            cfg={cfg}
-            details={details}
-            measuredKm={measuredKm}
-            startsAt={startsAt}
-            now={now}
-            travelMinutes={travelMinutes}
-            autoMinutes={autoMinutes}
-            quote={quote}
-          />
-        </>
+        <PostLocationStep
+          d={d}
+          setD={setD}
+          saved={saved}
+          recent={recent}
+          arrivalSummary={arrivalSummary}
+          distance={<PostDistance d={d} setD={setD} cfg={cfg} details={details} measuredKm={measuredKm} startsAt={startsAt} />}
+        />
       )}
+      {whenOn &&
+        (() => {
+          const effort = (
+            <PostEffortStep
+              d={d}
+              setD={setD}
+              cfg={cfg}
+              details={details}
+              startsAt={startsAt}
+              now={now}
+              travelMinutes={travelMinutes}
+              autoMinutes={autoMinutes}
+              quote={quote}
+            />
+          );
+          if (!quick) return effort;
+          // quick kinds: "Now · about 1 hour — change", opened only when it isn't right
+          const length = details.minutes >= 60 ? t("price.hours", { n: details.minutes / 60 }) : t("price.min", { n: details.minutes });
+          return (
+            <details className="group rounded-card bg-bg px-4 shadow-card" open={(d.when !== "now" && !start) || undefined}>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 text-body">
+                <span className="font-semibold">{t("task.when")}</span>
+                <span className="min-w-0 flex-1 truncate text-ink-2">
+                  {d.when === "now" ? t("task.whenNow") : start ? start.replace("T", " ") : t("task.whenPick")} · {length}
+                </span>
+                <span className="text-meta font-semibold text-brand-ink">{t("task.change")}</span>
+                <ChevronDown aria-hidden size={14} className="text-brand-ink group-open:rotate-180" />
+              </summary>
+              <div className="flex flex-col gap-5 pb-4 pt-1">{effort}</div>
+            </details>
+          );
+        })()}
 
       {showing === "review" && (
         <>
@@ -605,6 +639,16 @@ export function PostFlow({
                 </div>
               </div>
             )}
+            {twoPoint &&
+              stops.map((stop, i) => (
+                <div key={i} className="flex items-start gap-2">
+                  <MapPin aria-hidden size={17} className="mt-1 flex-none" />
+                  <div>
+                    <p className="text-caption text-ink-2">{t("route.stopN", { n: i + 1 })}</p>
+                    <p className="text-body">{stop.address}</p>
+                  </div>
+                </div>
+              ))}
             <div className="flex items-start gap-2">
               <MapPin aria-hidden size={17} className="mt-1 flex-none text-brand-ink" />
               <div>
@@ -747,13 +791,19 @@ export function PostFlow({
         </>
       )}
 
-      <div className="sticky bottom-0 -mx-5 mt-auto flex flex-col gap-1.5 bg-canvas/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+      <div className="sticky bottom-0 z-30 -mx-5 mt-auto flex flex-col gap-1.5 bg-canvas/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         {state.error && errorFor === draftKeyNow && (
           <p role="alert" className="text-small text-danger">
             {state.error}
           </p>
         )}
         {reason && <p className="text-center text-small text-ink-2">{reason}</p>}
+        {/* posting is free: say what is paid, and when, right above the button (2026-12-08 audit U4) */}
+        {showing === "review" && !reason && (
+          <p className="text-center text-small text-ink-2">
+            {t(direct ? "task.payLaterDirect" : "task.payLater", { amount: fmtMoney(direct ? serviceFee : total) })}
+          </p>
+        )}
         <div className="flex gap-2">
           {step > 0 && (
             <button
@@ -770,7 +820,7 @@ export function PostFlow({
           )}
           {showing === "review" ? (
             <SubmitButton className={`${btn.primary} flex-1`} disabled={!!reason || Boolean(state.dealId)}>
-              {t("task.confirm", { amount: fmtMoney(direct ? fee : total) })}
+              {t("task.postFree")}
             </SubmitButton>
           ) : (
             <button type="button" disabled={!!reason} onClick={() => setStep(step + 1)} className={`${btn.primary} flex-1`}>
