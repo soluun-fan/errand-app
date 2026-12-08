@@ -1,6 +1,6 @@
 import { ReviewPhotoPicker } from "@/components/review-photo-picker";
 import { ConfirmSheet } from "@/components/sheet";
-import { Note, btn, field, fieldLabel } from "@/components/ui";
+import { btn, field, fieldLabel } from "@/components/ui";
 import { amountDue, cancelSplit, categoryTrust, errandSplit, helperLate, invitedOnly } from "@/lib/engine";
 import { fmtMoney } from "@/lib/format";
 import { CANCEL_REASONS, DISPUTE_REASONS, RATING_TAGS } from "@/lib/labels";
@@ -218,12 +218,7 @@ export function customerActions(p: DealViewProps, helperName: string, payeeName:
                 : t("deal.confirmBody", { helper: payeeName, net: fmtMoney(split.helperNet) })
             }
             confirmLabel={t("deal.confirmDone")}
-          >
-            {/* photos are reassurance, not the check (owner, 2026-12-02): a flag is a hint to ask, never a block */}
-            {(p.proofs ?? []).some((x) => x.flags.length > 0) && (
-              <Note tone="warn">{t("deal.confirmFlagHint", { helper: helperName })}</Note>
-            )}
-          </ConfirmSheet>
+          ></ConfirmSheet>
         );
         secondary.push(
           <ConfirmSheet

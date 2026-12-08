@@ -196,7 +196,7 @@ export default async function TaskPage({ params, searchParams }: PageProps<"/tas
         }
         proofs={
           ["in_progress", "check", "disputed", "released", "refunded"].includes(deal.status)
-            ? await proofsFor(deal.id, { includeRemoved: viewer.profile.role === "admin" })
+            ? await proofsFor(deal.id, { includeRemoved: viewer.profile.role === "admin", withFlags: viewer.profile.role === "admin" })
             : []
         }
       />

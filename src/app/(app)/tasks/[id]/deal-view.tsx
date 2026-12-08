@@ -499,7 +499,8 @@ export function DealView(p: DealViewProps) {
       {p.proofs && p.proofs.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="font-bold">{t("proof.title")}</h2>
-          <ProofGallery proofs={p.proofs} t={t} />
+          {/* flags arrive only for Ops (proofsFor withFlags); customers see just the photos (audit H4) */}
+          <ProofGallery proofs={p.proofs} t={t} showFlags />
         </section>
       )}
 

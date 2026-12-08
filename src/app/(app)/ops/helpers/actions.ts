@@ -5,7 +5,16 @@ import type { ActionResult } from "@/components/sheet";
 import { getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { CATEGORIES, type CategoryId } from "@/lib/engine";
-import { applicationForOps, decide, kycDocLinks, reopenVerification, revokeHelper, setComputerAllowed, type Decision } from "@/lib/kyc";
+import {
+  applicationForOps,
+  decide,
+  kycDocLinks,
+  reopenVerification,
+  revokeHelper,
+  setComputerAllowed,
+  setDemoAccount,
+  type Decision,
+} from "@/lib/kyc";
 import type { KycDoc } from "@/lib/kyc-rules";
 import { audit } from "@/lib/safety";
 import { refresh } from "next/cache";
@@ -100,6 +109,19 @@ export async function setComputerAction(_prev: ActionResult, form: FormData): Pr
   const userId = parseOr(Uuid, form.get("userId"));
   if (!userId) return { error: t("error.generic") };
   if (!(await setComputerAllowed(userId, viewer.profile.id, form.get("allowed") === "1"))) return { error: t("error.changed") };
+  refresh();
+  return { done: true };
+}
+
+/** Hide a seed/test account from customers, or show it again (2026-12-08 audit H1/H2). Admins only. */
+export async function setDemoAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  const t = await getT();
+  if (viewer.profile.role !== "admin") return { error: t("ops.notAdmin") };
+  const userId = parseOr(Uuid, form.get("userId"));
+  if (!userId) return { error: t("error.generic") };
+  if (!(await setDemoAccount(userId, viewer.profile.id, form.get("demo") === "1"))) return { error: t("error.changed") };
   refresh();
   return { done: true };
 }

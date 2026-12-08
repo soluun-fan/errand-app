@@ -7,7 +7,7 @@ import { fmtDateTime } from "@/lib/format";
 import { activeHelpers, recentlyApproved, reviewQueue } from "@/lib/kyc";
 import { ConfirmSheet } from "@/components/sheet";
 import { btn, field, fieldLabel } from "@/components/ui";
-import { revokeHelperAction, setComputerAction } from "./actions";
+import { revokeHelperAction, setComputerAction, setDemoAction } from "./actions";
 import { InlineAction } from "@/components/inline-action";
 import { CircleCheck } from "lucide-react";
 import { titled } from "@/lib/page-title";
@@ -81,6 +81,11 @@ export default async function OpsHelpersPage() {
                   <span className="block truncate font-semibold">
                     {h.name}
                     {h.admin && <span className="ml-2 rounded-full bg-fill px-2 py-0.5 text-caption font-semibold text-ink-2">Ops</span>}
+                    {h.demo && (
+                      <span className="ml-2 rounded-full bg-warn-bg px-2 py-0.5 text-caption font-semibold text-warn">
+                        {t("ops.demoTag")}
+                      </span>
+                    )}
                   </span>
                   <span className="flex flex-wrap items-center gap-2 text-small text-ink-2">
                     <span
@@ -92,6 +97,13 @@ export default async function OpsHelpersPage() {
                   </span>
                 </span>
                 <span className="flex items-center gap-1">
+                  {/* seed / test accounts keep working but customers never see them (2026-12-08 audit H1/H2) */}
+                  <InlineAction
+                    action={setDemoAction}
+                    fields={{ userId: h.userId, demo: h.demo ? "0" : "1" }}
+                    label={h.demo ? t("ops.demoOff") : t("ops.demoOn")}
+                    className={`${btn.text} min-h-11 text-small ${h.demo ? "text-warn" : "text-ink-2"}`}
+                  />
                   {/* Ops decides who may work from a computer (2026-11-27): phone check skipped, notifications + location still needed */}
                   <InlineAction
                     action={setComputerAction}

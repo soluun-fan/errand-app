@@ -5,6 +5,7 @@ import { RATING_TAGS } from "@/lib/labels";
 import { MAX_SAVED_HELPERS, cleanBio, maskName, median, publicNote, tagCounts, cleanTransport, type Transport } from "@/lib/profile-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isActiveTestHelper } from "@/lib/helper-test-mode";
+import { KYC_LEVEL_VERIFIED } from "@/lib/kyc-rules";
 import { getRules } from "@/lib/rules";
 import { reviewPhotoUrls } from "@/lib/work-photos";
 
@@ -39,7 +40,8 @@ export interface HelperProfile {
 }
 
 /** The profile columns a customer may see (same as the trust card + the listing). */
-const PUBLIC_COLS = "id, name, area, categories, kyc_level, rating_sum, rating_count, completed_count, created_at, bio, from_price, experience_years, transport, age_band, show_age_band";
+const PUBLIC_COLS =
+  "id, name, area, categories, kyc_level, rating_sum, rating_count, completed_count, created_at, bio, from_price, experience_years, transport, age_band, show_age_band";
 interface PublicRow {
   id: string;
   name: string | null;
@@ -94,31 +96,38 @@ export interface PublicReview {
 /** POSITIVE tags make the profile's highlights; every tag still shows on its own review. */
 export const POSITIVE_TAGS = ["onTime", "careful", "friendly", "communication"] as const;
 
-async function approvedHelper(id: string): Promise<{ profile: HelperProfile; suspended: boolean; pilot: boolean } | null> {
+async function approvedHelper(id: string): Promise<{ profile: HelperProfile; suspended: boolean; pilot: boolean; demo: boolean } | null> {
   const { data } = await createAdminClient()
     .from("profiles")
-    .select(`${PUBLIC_COLS}, role, helper_status, suspended_until, test_helper`)
+    .select(`${PUBLIC_COLS}, role, helper_status, suspended_until, test_helper, demo`)
     .eq("id", id)
-    .maybeSingle<PublicRow & { role: string; test_helper: boolean; helper_status: string | null; suspended_until: string | null }>();
+    .maybeSingle<
+      PublicRow & { role: string; test_helper: boolean; demo: boolean | null; helper_status: string | null; suspended_until: string | null }
+    >();
   if (!data || data.role !== "helper" || data.helper_status !== "approved") return null;
   const profile = toProfile(data);
   await enrichCategories([profile]);
   return {
     profile,
     pilot: isActiveTestHelper(data),
+    demo: data.demo === true,
     suspended: Boolean(data.suspended_until && Date.parse(data.suspended_until) > Date.now()),
   };
 }
 
-/** An approved helper's public profile, or null. */
-export async function helperProfile(id: string): Promise<HelperProfile | null> {
-  return (await approvedHelper(id))?.profile ?? null;
+/** An approved helper's public profile, or null. A seed/test (demo) account is seen only by its owner (audit H1/H2). */
+export async function helperProfile(id: string, viewerId?: string): Promise<HelperProfile | null> {
+  const h = await approvedHelper(id);
+  if (!h || (h.demo && viewerId !== id)) return null;
+  return h.profile;
 }
 
 /** The helper if customers can send them a request right now (approved, not suspended, has a bank account). */
 export async function invitableHelper(id: string): Promise<HelperProfile | null> {
   const h = await approvedHelper(id);
-  if (!h || h.suspended) return null;
+  if (!h || h.suspended || h.demo) return null;
+  // only ID-checked helpers can be picked by name (audit H3); private-test pilots stay invitable in test mode
+  if (h.profile.kycLevel < KYC_LEVEL_VERIFIED && !h.pilot) return null;
   const { count } = await createAdminClient().from("payout_accounts").select("user_id", { count: "exact", head: true }).eq("user_id", id);
   if (count) return h.profile;
   return h.pilot && (await getRules()).payMode === "held" ? h.profile : null;
@@ -151,7 +160,13 @@ export async function setListing(
   const { bio, masked } = cleanBio(input.bio);
   await createAdminClient()
     .from("profiles")
-    .update({ bio, from_price: input.fromPrice, experience_years: input.experienceYears, transport: input.transport, show_age_band: input.showAgeBand })
+    .update({
+      bio,
+      from_price: input.fromPrice,
+      experience_years: input.experienceYears,
+      transport: input.transport,
+      show_age_band: input.showAgeBand,
+    })
     .eq("id", helperId)
     .eq("role", "helper")
     .throwOnError();
@@ -224,7 +239,10 @@ export async function helperDirectory(
     .from("profiles")
     .select(`${PUBLIC_COLS}, suspended_until`)
     .eq("role", "helper")
-    .eq("helper_status", "approved");
+    .eq("helper_status", "approved")
+    // customers only see real, ID-checked people (2026-12-08 audit H1–H3)
+    .eq("demo", false)
+    .gte("kyc_level", KYC_LEVEL_VERIFIED);
   if (opts.category) {
     if (categoryTrust(opts.category) === "open") q = q.contains("categories", [opts.category]);
     else {
@@ -300,24 +318,28 @@ export async function recentReviews(limit = 4): Promise<RecentReview[]> {
       .returns<{ id: string; category: CategoryId | null }[]>(),
     db
       .from("profiles")
-      .select("id, name")
+      .select("id, name, demo")
       .in("id", [...new Set(rows.flatMap((r) => [r.from_user_id, r.to_user_id]))])
-      .returns<{ id: string; name: string | null }[]>(),
+      .returns<{ id: string; name: string | null; demo: boolean | null }[]>(),
     reviewPhotoUrls(rows.map((r) => r.deal_id)),
   ]);
   const cat = new Map((deals.data ?? []).map((d) => [d.id, d.category]));
   const who = new Map((people.data ?? []).map((p) => [p.id, p.name]));
-  const out = rows.map((r) => ({
-    stars: Number(r.stars),
-    tags: (r.tags ?? []).filter((x) => (RATING_TAGS as readonly string[]).includes(x)),
-    note: publicNote(r.note),
-    reviewer: maskName(who.get(r.from_user_id)),
-    category: cat.get(r.deal_id) ?? null,
-    at: Date.parse(r.created_at),
-    photos: pics.get(r.deal_id) ?? [],
-    helperId: r.to_user_id,
-    helperName: who.get(r.to_user_id)?.trim() || "—",
-  }));
+  // a review by or about a seed/test account is not a real customer's word (audit H1/H2)
+  const demo = new Set((people.data ?? []).filter((p) => p.demo).map((p) => p.id));
+  const out = rows
+    .filter((r) => !demo.has(r.from_user_id) && !demo.has(r.to_user_id))
+    .map((r) => ({
+      stars: Number(r.stars),
+      tags: (r.tags ?? []).filter((x) => (RATING_TAGS as readonly string[]).includes(x)),
+      note: publicNote(r.note),
+      reviewer: maskName(who.get(r.from_user_id)),
+      category: cat.get(r.deal_id) ?? null,
+      at: Date.parse(r.created_at),
+      photos: pics.get(r.deal_id) ?? [],
+      helperId: r.to_user_id,
+      helperName: who.get(r.to_user_id)?.trim() || "—",
+    }));
   return [...out.filter((r) => r.photos.length), ...out.filter((r) => !r.photos.length)].slice(0, limit);
 }
 

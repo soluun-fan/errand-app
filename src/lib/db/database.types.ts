@@ -2473,6 +2473,7 @@ export type Database = {
           age_band: number | null;
           show_age_band: boolean;
           desktop_ok: boolean;
+          demo: boolean;
         };
         Insert: {
           id: string;
@@ -2525,6 +2526,7 @@ export type Database = {
           age_band?: number | null;
           show_age_band?: boolean;
           desktop_ok?: boolean;
+          demo?: boolean;
         };
         Update: {
           id?: string;
@@ -2577,6 +2579,7 @@ export type Database = {
           age_band?: number | null;
           show_age_band?: boolean;
           desktop_ok?: boolean;
+          demo?: boolean;
         };
         Relationships: [];
       };
