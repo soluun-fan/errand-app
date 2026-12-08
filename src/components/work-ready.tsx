@@ -103,7 +103,8 @@ export function WorkReady({
       // no position (computer location services off, no Wi-Fi) or too slow: say so, never a silent "off"
       (e) => {
         setGeo(e.code === e.PERMISSION_DENIED ? "denied" : "failed");
-        if (e.code !== e.PERMISSION_DENIED) explain("location", `${e.code === e.TIMEOUT ? "timeout" : "unavailable"} (${e.message || "no message"})`);
+        if (e.code !== e.PERMISSION_DENIED)
+          explain("location", `${e.code === e.TIMEOUT ? "timeout" : "unavailable"} (${e.message || "no message"})`);
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
@@ -118,13 +119,18 @@ export function WorkReady({
     setIos(isIos());
     setInstalled(!isIos() || isStandalone());
     // notifications: subscribed on this device (and saved on the server again, in case it was lost)
-    const missingApi = !("serviceWorker" in navigator) ? "serviceWorker" : !("PushManager" in window) ? "PushManager" : !("Notification" in window) ? "Notification" : null;
+    const missingApi = !("serviceWorker" in navigator)
+      ? "serviceWorker"
+      : !("PushManager" in window)
+        ? "PushManager"
+        : !("Notification" in window)
+          ? "Notification"
+          : null;
     if (!publicKey) setPush("nokey");
     else if (missingApi) {
       setPush("unsupported");
       explain("notifications", `this browser has no ${missingApi}`);
-    }
-    else if (Notification.permission === "denied") setPush("denied");
+    } else if (Notification.permission === "denied") setPush("denied");
     else
       navigator.serviceWorker
         .register("/sw.js")
@@ -193,7 +199,8 @@ export function WorkReady({
 
   if (!enforce) return <>{children}</>;
   // the placeholder only before the first check: a step being retried shows "checking…" in place
-  if (!mounted || (!checked && (push === "loading" || geo === "loading"))) return <div aria-busy className="min-h-24 rounded-card bg-fill" />;
+  if (!mounted || (!checked && (push === "loading" || geo === "loading")))
+    return <div aria-busy className="min-h-24 rounded-card bg-fill" />;
   const ready = phone && installed && push === "on" && geo === "on";
   const retry = (s: Perm) => s === "off" || s === "failed";
   if (ready) return <>{children}</>;
@@ -214,18 +221,53 @@ export function WorkReady({
     </li>
   );
 
+  // The switch is always in sight (2026-12-08 audit U5: new helpers couldn't find how to start).
+  // Off until every step is done; a tap does the next step that a tap can do, or points to it.
+  const missing = [!phone, ios && !installed, push !== "on", geo !== "on"].filter(Boolean).length;
+  const nextStep = () => {
+    if (phone && installed && push !== "on" && (retry(push) || push === "loading")) return void turnOnPush();
+    if (phone && geo !== "on" && geo !== "denied" && geo !== "unsupported" && !computerOk) return sendPosition();
+    document.getElementById("ready-title")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const toggle = (
+    <div className="mb-3 flex items-center gap-3 rounded-card bg-fill p-3">
+      <span aria-hidden className="h-3 w-3 flex-none rounded-full bg-ink-3" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-title font-bold">{t("job.offline")}</span>
+        <span className="block text-small text-ink-2">{t("workReady.stepsLeft", { n: missing })}</span>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={false}
+        aria-label={t("workReady.goOnline")}
+        onClick={nextStep}
+        className="relative h-9 w-16 flex-none rounded-full bg-ink-3"
+      >
+        <span className="absolute left-1 top-1 h-7 w-7 rounded-full bg-white shadow" />
+      </button>
+    </div>
+  );
+
   return (
     <section
       aria-labelledby="ready-title"
       // grows while the location map is open, so the map is never cut off inside the card
       className={`flex flex-col rounded-card border-2 border-brand bg-bg p-4 text-left shadow-card ${picking ? "" : "max-h-[70vh] overflow-y-auto"}`}
     >
-      <h2 id="ready-title" className="text-title font-bold">
+      {toggle}
+      <h2 id="ready-title" className="scroll-mt-24 text-title font-bold">
         {t("workReady.title")}
       </h2>
       <p className="text-small text-ink-2">{t("workReady.sub")}</p>
       <ol className="flex flex-col divide-y divide-line">
-        {step(<Smartphone size={18} />, t("workReady.phone"), phone ? t(computerOk ? "workReady.computerOk" : "workReady.phoneOk") : t("workReady.phoneBody"), phone, null)}
+        {step(
+          <Smartphone size={18} />,
+          t("workReady.phone"),
+          phone ? t(computerOk ? "workReady.computerOk" : "workReady.phoneOk") : t("workReady.phoneBody"),
+          phone,
+          null,
+        )}
         {phone &&
           ios &&
           step(
@@ -284,7 +326,12 @@ export function WorkReady({
                     <span ref={pinBox} className="block">
                       <PinMap value={pin} onChange={setPin} height={240} />
                     </span>
-                    <button type="button" onClick={savePin} disabled={!pin || !touched || geo === "loading"} className={`${btn.primary} w-full`}>
+                    <button
+                      type="button"
+                      onClick={savePin}
+                      disabled={!pin || !touched || geo === "loading"}
+                      className={`${btn.primary} w-full`}
+                    >
                       {t("workReady.pinSave")}
                     </button>
                   </span>

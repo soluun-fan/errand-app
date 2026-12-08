@@ -244,6 +244,8 @@ export interface ActiveHelper {
   admin: boolean;
   /** Ops let them work from a computer (profiles.desktop_ok). */
   desktopOk: boolean;
+  /** A seed or test account, hidden from customers (profiles.demo, 2026-12-08 audit H1/H2). */
+  demo: boolean;
 }
 export async function activeHelpers(): Promise<ActiveHelper[]> {
   const db = createAdminClient();
@@ -272,6 +274,11 @@ export async function activeHelpers(): Promise<ActiveHelper[]> {
     const { data, error } = await db.from("profiles").select("id").in("id", ids).eq("desktop_ok", true).returns<{ id: string }[]>();
     if (!error) for (const r of data ?? []) desktop.add(r.id);
   }
+  const demo = new Set<string>();
+  if (ids.length) {
+    const { data, error } = await db.from("profiles").select("id").in("id", ids).eq("demo", true).returns<{ id: string }[]>();
+    if (!error) for (const r of data ?? []) demo.add(r.id);
+  }
   return (ps ?? []).map((p) => ({
     userId: p.id,
     name: p.name?.trim() || "—",
@@ -279,6 +286,7 @@ export async function activeHelpers(): Promise<ActiveHelper[]> {
     jobs: Number(p.completed_count),
     admin: p.role === "admin",
     desktopOk: desktop.has(p.id),
+    demo: demo.has(p.id),
   }));
 }
 
@@ -574,6 +582,14 @@ export async function purgeKycFiles(now = Date.now()): Promise<number> {
 }
 
 /** Ops: let a helper work from a computer, or not (2026-11-27). Only approved helpers; audited. */
+/** Mark someone as a seed/test account (hidden from every public surface), or not. The account keeps working. */
+export async function setDemoAccount(userId: string, opsId: string, demo: boolean): Promise<boolean> {
+  const { data } = await createAdminClient().from("profiles").update({ demo }).eq("id", userId).select("id").throwOnError();
+  if (!data?.length) return false;
+  await audit(opsId, demo ? "profile.demo_on" : "profile.demo_off", userId, {});
+  return true;
+}
+
 export async function setComputerAllowed(userId: string, opsId: string, allowed: boolean): Promise<boolean> {
   const { data } = await createAdminClient()
     .from("profiles")

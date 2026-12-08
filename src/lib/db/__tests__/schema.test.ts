@@ -518,10 +518,17 @@ describe("proof storage", () => {
       ),
     );
     const read = (uid: string) =>
-      as(db, "authenticated", uid, async (tx) => (await tx.query(`select flags from public.proofs where deal_id = $1`, [d.id])).rows);
-    expect(await read(U.c1)).toEqual([{ flags: ["similar_photo"] }]); // customer
+      as(db, "authenticated", uid, async (tx) => (await tx.query(`select id, kind from public.proofs where deal_id = $1`, [d.id])).rows);
+    expect(await read(U.c1)).toHaveLength(1); // customer
     expect(await read(U.h1)).toHaveLength(1); // assigned helper
     expect(await read(U.c2)).toEqual([]); // stranger
+    // the automatic photo checks are for Ops only (2026-12-08 audit H4), even straight through the API
+    for (const col of ["flags", "ai", "sha256", "dhash", "*"]) {
+      const err = await sqlError(
+        as(db, "authenticated", U.c1, (tx) => tx.query(`select ${col} from public.proofs where deal_id = $1`, [d.id])),
+      );
+      expect(err.code).toBe("42501");
+    }
     const bad = await sqlError(
       as(db, "service_role", null, (tx) =>
         tx.query(`insert into public.proofs (deal_id, kind, sha256, uploaded_by) values ($1, 'receipt', 'nothex', $2)`, [d.id, U.h1]),

@@ -54,6 +54,7 @@ function draftFrom(d: ErrandDeal): Partial<Draft> {
     tools: x.tools,
     pin: d.location,
     pickupPin: d.pickupLocation,
+    stops: (x.stops ?? []).map((s) => ({ address: s.address, pin: s.lat !== null && s.lng !== null ? { lat: s.lat, lng: s.lng } : null })),
     price: String(d.postedFee),
     autoPick: x.autoPick,
     variety: x.variety,
@@ -99,7 +100,8 @@ export default async function PostPage({ searchParams }: PageProps<"/post">) {
   // /post?helper=<id>: a direct request to the helper whose profile this came from
   const helperId = typeof sp.helper === "string" ? parseOr(Uuid, sp.helper) : null;
   const h = helperId && helperId !== viewer.profile.id ? await invitableHelper(helperId) : null;
-  const invite: InviteTarget | null = h && h.categories.length ? { id: h.id, name: h.name, categories: h.categories.filter((c) => live.includes(c)) } : null;
+  const invite: InviteTarget | null =
+    h && h.categories.length ? { id: h.id, name: h.name, categories: h.categories.filter((c) => live.includes(c)) } : null;
   // Asked for one helper who can't take requests now: say so — never quietly post to everyone instead.
   if (typeof sp.helper === "string" && (!invite || !invite.categories.length)) {
     const t = await getT();
@@ -124,9 +126,18 @@ export default async function PostPage({ searchParams }: PageProps<"/post">) {
   let unavailable = Boolean(cat && !live.includes(cat));
   const unavailableCategory = async (category: CategoryId) => {
     const t = await getT();
-    return <EmptyState icon="⏸" title={t("specialized.unavailable")}
-      body={categoryTrust(category) === "care" ? t("care.launchScope") : undefined}
-      action={<Link href="/post" className={btn.secondary}>{t("common.back")}</Link>} />;
+    return (
+      <EmptyState
+        icon="⏸"
+        title={t("specialized.unavailable")}
+        body={categoryTrust(category) === "care" ? t("care.launchScope") : undefined}
+        action={
+          <Link href="/post" className={btn.secondary}>
+            {t("common.back")}
+          </Link>
+        }
+      />
+    );
   };
   if (cat && unavailable && categoryTrust(cat) === "care") return unavailableCategory(cat);
   if (unavailable) cat = undefined;
@@ -154,24 +165,24 @@ export default async function PostPage({ searchParams }: PageProps<"/post">) {
   if (!live.length) return <EmptyState icon="⏸" title={(await getT())("specialized.unavailable")} />;
   return (
     <>
-    {unavailable && <Note tone="warn">{(await getT())("specialized.unavailable")}</Note>}
-    <PostFlow
-      // a fresh form per source, so client state never leaks between repeats
-      userId={viewer.profile.id}
-      key={`${viewer.profile.id}-${again ? sp.again : invite?.id ?? "new"}`}
-      initial={initial}
-      openTasks={openTasks}
-      firstTask={firstTask && cfg.firstTaskFree}
-      startStep={again ? 3 : cat ? 1 : 0}
-      defaultAddress={saved.find((s) => s.kind === "home")?.address ?? viewer.profile.area ?? ""}
-      recent={recent}
-      saved={saved}
-      cfg={cfg}
-      live={live}
-      invite={invite}
-      // jobs in a home or with a person need a checked ID first (2026-11-26); empty when not needed
-      idCheckKinds={needsIdCheck("repair", viewer.profile.kyc_level, !unverifiedHelpersTestMode) ? [...ID_CHECK_KINDS] : []}
-    />
+      {unavailable && <Note tone="warn">{(await getT())("specialized.unavailable")}</Note>}
+      <PostFlow
+        // a fresh form per source, so client state never leaks between repeats
+        userId={viewer.profile.id}
+        key={`${viewer.profile.id}-${again ? sp.again : (invite?.id ?? "new")}`}
+        initial={initial}
+        openTasks={openTasks}
+        firstTask={firstTask && cfg.firstTaskFree}
+        startStep={again ? 4 : cat ? 1 : 0}
+        defaultAddress={saved.find((s) => s.kind === "home")?.address ?? viewer.profile.area ?? ""}
+        recent={recent}
+        saved={saved}
+        cfg={cfg}
+        live={live}
+        invite={invite}
+        // jobs in a home or with a person need a checked ID first (2026-11-26); empty when not needed
+        idCheckKinds={needsIdCheck("repair", viewer.profile.kyc_level, !unverifiedHelpersTestMode) ? [...ID_CHECK_KINDS] : []}
+      />
     </>
   );
 }

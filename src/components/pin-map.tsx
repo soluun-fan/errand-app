@@ -21,6 +21,7 @@ export interface Pin {
 }
 
 export type PinKind = "drop" | "pickup";
+export type PinSource = "user" | "auto";
 
 /** Pickup is a dark pin, drop-off / the task's place a red one (Google-Maps-like, 2026-11-23). */
 const PIN_COLOR = { drop: "red", pickup: "dark" } as const;
@@ -37,15 +38,19 @@ export function PinMap({
   kind = "drop",
   other = null,
   start = null,
+  search = true,
 }: {
   value: Pin | null;
-  onChange: (p: Pin) => void;
+  /** `source`: "user" when the person moved the map, picked a place or located themselves; "auto" when it moved by itself. */
+  onChange: (p: Pin, source: PinSource) => void;
   height?: number;
   /** Which point the centre pin is placing. */
   kind?: PinKind;
   other?: (Pin & { kind: PinKind }) | null;
   /** Where to open the map while `value` is still empty (e.g. near the other pin). */
   start?: Pin | null;
+  /** The search box over the map; off where the address field above already searches (post form). */
+  search?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -84,11 +89,12 @@ export function PinMap({
         m.touchZoomRotate.disableRotation();
         // the pin lifts while the map moves and drops when it stops
         m.on("movestart", () => setLifted(true));
-        m.on("moveend", () => {
+        m.on("moveend", (e) => {
           setLifted(false);
           setDrops((n) => n + 1);
           const c = m.getCenter();
-          changed.current({ lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 });
+          // a drag or a pinch carries the browser event; a jump or a fly started by code does not
+          changed.current({ lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 }, e.originalEvent ? "user" : "auto");
         });
         m.on("error", () => setFailed(true));
         m.on("load", () => {
@@ -152,7 +158,7 @@ export function PinMap({
     getCurrentPositionWithFallback(
       (p) => {
         setLocating(false);
-        changed.current({ lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 });
+        changed.current({ lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }, "user");
         const m = map.current;
         m?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 16 });
         // the blue "you are here" dot stays where the phone was
@@ -173,7 +179,8 @@ export function PinMap({
   if (failed) return <p className="rounded-card bg-fill p-4 text-small text-ink-2">{t("map.failed")}</p>;
   return (
     <div>
-      <div className="relative overflow-hidden rounded-card border border-line" style={{ height }}>
+      {/* isolate: the map's own layers (search, buttons) never paint over the page's sticky bars */}
+      <div className="relative isolate overflow-hidden rounded-card border border-line" style={{ height }}>
         <div ref={box} className="absolute inset-0 h-full w-full" aria-label={t("map.pinLabel")} role="application" />
         {/* the fixed centre pin: its tip marks the spot; a small shadow shows where it will land */}
         <span
@@ -190,18 +197,21 @@ export function PinMap({
           dangerouslySetInnerHTML={{ __html: pinSvg(PIN_COLOR[kind], 34) }}
         />
         <LocateButton label={t("map.myLocation")} busy={locating} onClick={locate} className="bottom-10 right-3" />
-        <PlaceSearch
-          onPick={(p) => {
-            // Google results only move the map; the pin is set where the person leaves it (moveend),
-            // so no Google position is stored as such (lib/google-places.ts)
-            if (p.source !== "google") changed.current({ lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6 });
-            map.current?.flyTo({ center: [p.lng, p.lat], zoom: 17 });
-          }}
-          near={() => {
-            const c = map.current?.getCenter();
-            return c ? { lat: c.lat, lng: c.lng } : undefined;
-          }}
-        />
+        {search && (
+          <PlaceSearch
+            onPick={(p) => {
+              // Google results only move the map; the pin is set where the person leaves it (moveend),
+              // so no Google position is stored as such (lib/google-places.ts)
+              if (p.source !== "google")
+                changed.current({ lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6 }, "user");
+              map.current?.flyTo({ center: [p.lng, p.lat], zoom: 17 });
+            }}
+            near={() => {
+              const c = map.current?.getCenter();
+              return c ? { lat: c.lat, lng: c.lng } : undefined;
+            }}
+          />
+        )}
         {!value && (
           <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-bg/95 px-3 py-1.5 text-small font-medium shadow-float">
             {t(kind === "pickup" ? "map.moveHintPickup" : "map.moveHint")}

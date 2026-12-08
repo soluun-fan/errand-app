@@ -17,6 +17,15 @@ if (!url || !key) {
   console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local first.");
   process.exit(1);
 }
+// Demo people must never reach real customers (2026-12-08 audit H1): only a local database, or a
+// remote one named on purpose with SEED_TARGET=<its host>, e.g. a staging project.
+const host = new URL(url).hostname;
+const local = ["localhost", "127.0.0.1", "::1", "[::1]", "host.docker.internal"].includes(host);
+if (!local && process.env.SEED_TARGET !== host) {
+  console.error(`Refusing to seed ${host}: demo data is for local or staging databases only.`);
+  console.error(`If ${host} really is a staging project, run again with SEED_TARGET=${host}.`);
+  process.exit(1);
+}
 const db: SupabaseClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const ALL: CategoryId[] = ["shop", "carry", "queue", "deliver", "repair", "other"];
@@ -38,26 +47,51 @@ const USERS: DemoUser[] = [
     key: "bat",
     phone: "97688000011",
     profile: {
-      name: "Bat-Erdene G.", role: "helper", helper_status: "approved", kyc_level: 3, verified_name: "Bat-Erdene G.",
-      categories: ALL, rating_sum: 627, rating_count: 128, completed_count: 128,
-      payout_bank: "М банк", payout_account_last4: "4417", payout_holder_name: "Bat-Erdene G.",
+      name: "Bat-Erdene G.",
+      role: "helper",
+      helper_status: "approved",
+      kyc_level: 3,
+      verified_name: "Bat-Erdene G.",
+      categories: ALL,
+      rating_sum: 627,
+      rating_count: 128,
+      completed_count: 128,
+      payout_bank: "М банк",
+      payout_account_last4: "4417",
+      payout_holder_name: "Bat-Erdene G.",
     },
   },
   {
     key: "nomin",
     phone: "97688000012",
     profile: {
-      name: "Nomin A.", role: "helper", helper_status: "approved", kyc_level: 3, verified_name: "Nomin A.",
-      categories: ["shop", "queue", "deliver", "carry"], rating_sum: 293, rating_count: 61, completed_count: 61,
-      payout_bank: "Хаан банк", payout_account_last4: "2290", payout_holder_name: "Nomin A.",
+      name: "Nomin A.",
+      role: "helper",
+      helper_status: "approved",
+      kyc_level: 3,
+      verified_name: "Nomin A.",
+      categories: ["shop", "queue", "deliver", "carry"],
+      rating_sum: 293,
+      rating_count: 61,
+      completed_count: 61,
+      payout_bank: "Хаан банк",
+      payout_account_last4: "2290",
+      payout_holder_name: "Nomin A.",
     },
   },
   {
     key: "temuulen",
     phone: "97688000013",
     profile: {
-      name: "Temuulen M.", role: "helper", helper_status: "pending", kyc_level: 3, verified_name: "Temuulen M.",
-      categories: ["carry", "repair"], payout_bank: "Голомт банк", payout_account_last4: "0815", payout_holder_name: "Temuulen M.",
+      name: "Temuulen M.",
+      role: "helper",
+      helper_status: "pending",
+      kyc_level: 3,
+      verified_name: "Temuulen M.",
+      categories: ["carry", "repair"],
+      payout_bank: "Голомт банк",
+      payout_account_last4: "0815",
+      payout_holder_name: "Temuulen M.",
     },
   },
   { key: "ops", phone: "97688000099", profile: { name: "Ops team", role: "admin", kyc_level: 2 } },
@@ -85,18 +119,26 @@ async function main() {
   const ids: Record<string, string> = {};
   for (const u of USERS) {
     ids[u.key] = await upsertUser(u);
-    const { error } = await db.from("profiles").update(u.profile).eq("id", ids[u.key]);
+    // demo: hidden from the directory, reviews and the landing even if it ever reaches a shared database
+    const { error } = await db
+      .from("profiles")
+      .update({ ...u.profile, demo: true })
+      .eq("id", ids[u.key]);
     if (error) throw error;
     console.log(`user  ${u.profile.name.padEnd(14)} +${u.phone}  ${u.profile.role}`);
     // helpers need a bank account to work (docs/decisions.md 2026-11-18); demo numbers end in the shown last 4
     const p = u.profile as { payout_bank?: string; payout_account_last4?: string; payout_holder_name?: string };
     if (p.payout_bank && p.payout_account_last4 && p.payout_holder_name) {
-      const { error: payErr } = await db
-        .from("payout_accounts")
-        .upsert(
-          { user_id: ids[u.key], bank: p.payout_bank, account_number: ibanFor("0005", `500000${p.payout_account_last4}`), holder_name: p.payout_holder_name, verified_at: new Date().toISOString() },
-          { onConflict: "user_id", ignoreDuplicates: true },
-        );
+      const { error: payErr } = await db.from("payout_accounts").upsert(
+        {
+          user_id: ids[u.key],
+          bank: p.payout_bank,
+          account_number: ibanFor("0005", `500000${p.payout_account_last4}`),
+          holder_name: p.payout_holder_name,
+          verified_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
       if (payErr) throw payErr;
     }
   }
@@ -112,7 +154,11 @@ async function main() {
   const now = Date.now();
   const tsogt: UserActor = { kind: "user", id: ids.tsogt, role: "customer" };
   const nomin: UserActor = {
-    kind: "user", id: ids.nomin, role: "helper", helperApproved: true, categories: ["shop", "queue", "deliver", "carry"],
+    kind: "user",
+    id: ids.nomin,
+    role: "helper",
+    helperApproved: true,
+    categories: ["shop", "queue", "deliver", "carry"],
   };
   const tomorrow15 = new Date(now + 86_400_000);
   tomorrow15.setUTCHours(7, 0, 0, 0); // 15:00 Ulaanbaatar (UTC+8)

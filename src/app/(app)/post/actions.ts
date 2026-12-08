@@ -25,12 +25,12 @@ import { maskContacts } from "@/lib/chat-rules";
 export interface PostState {
   dealId?: string;
   error?: string;
-  /** Step to jump back to: 0 type, 1 what, 2 where & details, 3 review (post-flow STEPS). */
+  /** Step to jump back to: 0 type, 1 what, 2 where, 3 when, 4 review (post-flow STEPS). */
   step?: number;
 }
 
 /** Indexes of the post flow's steps (post-flow.tsx STEPS). */
-const STEP = { type: 0, what: 1, where: 2, review: 3 } as const;
+const STEP = { type: 0, what: 1, where: 2, when: 3, review: 4 } as const;
 
 const int = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").replace(/[\s,₮]/g, "");
@@ -80,7 +80,8 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
   if (!CATEGORIES.some((c) => c.id === category)) return { error: t("error.generic"), step: STEP.type };
   if (!(await liveCategories()).includes(category)) return { error: t("specialized.unavailable"), step: STEP.type };
   // jobs in someone's home or with a person: the customer's ID is checked first (2026-11-26)
-  if (needsIdCheck(category, viewer.profile.kyc_level, !unverifiedHelpersTestMode)) return { error: t("verify.neededToPost"), step: STEP.type };
+  if (needsIdCheck(category, viewer.profile.kyc_level, !unverifiedHelpersTestMode))
+    return { error: t("verify.neededToPost"), step: STEP.type };
   if (!title || !description || title.length > cfg.titleMax || description.length > cfg.descriptionMax) {
     return { error: t("task.reasonWhat"), step: STEP.what };
   }
@@ -88,7 +89,7 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
 
   const rawWhen = String(form.get("scheduledAt") ?? "");
   const scheduledAt = rawWhen ? parseUbLocal(rawWhen) : null;
-  if (rawWhen && (scheduledAt === null || scheduledAt <= Date.now())) return { error: t("task.reasonTime"), step: STEP.where };
+  if (rawWhen && (scheduledAt === null || scheduledAt <= Date.now())) return { error: t("task.reasonTime"), step: STEP.when };
 
   // shape only (docs/rules.md "Input validation"); the engine checks ranges and the price
   const parsedDetails = parseOr(DetailsJson, String(form.get("details") ?? ""));
@@ -102,7 +103,7 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
 
   const fee = int(form.get("fee"));
   const itemBudget = form.get("buyForMe") === "on" ? int(form.get("itemBudget")) : 0;
-  if (form.get("buyForMe") === "on" && !(itemBudget > 0)) return { error: t("task.reasonBudget"), step: STEP.where };
+  if (form.get("buyForMe") === "on" && !(itemBudget > 0)) return { error: t("task.reasonBudget"), step: STEP.what };
   if (!Number.isInteger(fee) || !Number.isInteger(itemBudget)) return { error: t("error.generic"), step: STEP.review };
 
   // Sent to one helper first (from their profile): they must be approved, not suspended, and do this kind of task.
@@ -153,7 +154,8 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
     details = created.deal.details;
     photoIds = parseOr(PhotoIdsJson, String(form.get("photos") ?? "")) ?? [];
   } catch (e) {
-    if (e instanceof Error && /this kind of task is not available/.test(e.message)) return { error: t("specialized.unavailable"), step: STEP.type };
+    if (e instanceof Error && /this kind of task is not available/.test(e.message))
+      return { error: t("specialized.unavailable"), step: STEP.type };
     if (isPausedError(e)) return { error: t("safety.postingPaused"), step: STEP.review };
     if (e instanceof EngineError) {
       const min = /Minimum fee is ₮(\d+)/.exec(e.message);
@@ -161,14 +163,18 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
       const over = /Job total is over ₮(\d+)/.exec(e.message);
       if (over) return { error: t("post.reason.overMax", { amount: fmtMoney(Number(over[1])) }), step: STEP.review };
       const items = /Item budget is over ₮(\d+)/.exec(e.message);
-      if (items) return { error: t("post.reason.overItems", { amount: fmtMoney(Number(items[1])) }), step: STEP.where };
+      if (items) return { error: t("post.reason.overItems", { amount: fmtMoney(Number(items[1])) }), step: STEP.what };
       const max = /Maximum fee is ₮(\d+)/.exec(e.message);
       if (max) return { error: t("price.tooHigh", { amount: fmtMoney(Number(max[1])) }), step: STEP.review };
       if (/Care work is daytime only/.test(e.message)) {
-        return { error: t("care.pilotHours", { from: cfg.careDayStartHour, to: cfg.careDayEndHour, hours: cfg.careMaxMinutes / 60 }), step: STEP.where };
+        return {
+          error: t("care.pilotHours", { from: cfg.careDayStartHour, to: cfg.careDayEndHour, hours: cfg.careMaxMinutes / 60 }),
+          step: STEP.when,
+        };
       }
       if (/Pin must be inside Mongolia/.test(e.message)) return { error: t("post.reason.pin"), step: STEP.where };
       if (/Distance must be between/.test(e.message)) return { error: t("post.reason.far"), step: STEP.where };
+      if (/cannot have stops|At most \d+ stops/.test(e.message)) return { error: t("route.stopsInvalid"), step: STEP.where };
       console.error("post refused", e.message);
       return { error: t("error.generic"), step: STEP.where };
     }
@@ -188,7 +194,18 @@ export async function postTask(_prev: PostState, form: FormData): Promise<PostSt
     const x = details as ErrandDetails;
     try {
       await saveAddress(
-        { kind: saveAs, label: null, address, entrance: x.entrance, floor: x.floor, unit: x.unit, lift: x.lift, note: x.note, lat: location?.lat ?? null, lng: location?.lng ?? null },
+        {
+          kind: saveAs,
+          label: null,
+          address,
+          entrance: x.entrance,
+          floor: x.floor,
+          unit: x.unit,
+          lift: x.lift,
+          note: x.note,
+          lat: location?.lat ?? null,
+          lng: location?.lng ?? null,
+        },
         viewer.profile.id,
       );
     } catch (e) {

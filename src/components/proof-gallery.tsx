@@ -16,11 +16,11 @@ const clock = (ms: number) =>
 import type { ProofView } from "@/lib/proofs";
 import { MapPin } from "lucide-react";
 
-/** Proof photos / videos of a deal (signed URLs, valid 1 h), with reuse flags shown as warnings. */
+/** Proof photos / videos of a deal (signed URLs, valid 1 h). Reuse flags show as warnings for Ops only (`showFlags`). */
 export function ProofGallery({
   proofs,
   t,
-  showFlags = true,
+  showFlags = false,
   action,
 }: {
   proofs: ProofView[];

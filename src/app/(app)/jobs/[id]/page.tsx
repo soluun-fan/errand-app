@@ -37,7 +37,7 @@ import { directPayOpen, directPayState, owedToHelper } from "@/lib/direct-pay";
 import { DirectPayHelperCard } from "@/components/direct-pay-card";
 import { pauseDaysFor, recentBackOuts } from "@/lib/penalties";
 import { fmtClock, fmtDateTime, fmtMoney } from "@/lib/format";
-import { fuzz, googleDirectionsUrl, helperStart } from "@/lib/maps";
+import { fuzz, googleDirectionsUrl, helperStart, routeWaypoints } from "@/lib/maps";
 import { accessFor, unreadCount } from "@/lib/chat";
 import { callParty, callsEnabled } from "@/lib/calls";
 import { proofsFor } from "@/lib/proofs";
@@ -406,6 +406,8 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const exact = mine && deal.status !== "open" && deal.status !== "awaiting_payment";
   const working = mine && deal.status === "in_progress";
   const pickupLabel = deal.pickupAddress ?? t("map.pickup");
+  // stops between the pickup and the drop-off: exact places, so only for the matched helper (2026-12-08)
+  const stops = exact ? (deal.details.stops ?? []) : [];
   const markers: MapMarker[] = [
     ...(deal.pickupLocation
       ? [
@@ -414,12 +416,15 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             : { ...fuzz(deal.pickupLocation), kind: "pickupArea" as const },
         ]
       : []),
+    ...stops.flatMap((s) =>
+      s.lat !== null && s.lng !== null ? [{ lat: s.lat, lng: s.lng, kind: "pickup" as const, label: s.address }] : [],
+    ),
     ...(deal.location
       ? [exact ? { ...deal.location, kind: "task" as const, label: deal.address } : { ...fuzz(deal.location), kind: "area" as const }]
       : []),
   ];
-  // the pickup pin beats its text for the Google Maps waypoint
-  const directions = googleDirectionsUrl(deal.location ?? deal.address, deal.pickupLocation ?? deal.pickupAddress);
+  // the pickup and each stop become Google Maps waypoints, in order (a pin beats its text)
+  const directions = googleDirectionsUrl(deal.location ?? deal.address, routeWaypoints(deal));
 
   const photos = await taskPhotosFor(deal.id);
   const firstMeeting = !startPhoto && mine && !(await workedTogether(deal.customerId, [me])).has(me);
@@ -677,6 +682,33 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                         directionsUrl={onJob ? pickupDirections : undefined}
                         directionsLabel={t("map.directionsShort")}
                       />
+                    ),
+                  },
+                ]
+              : []),
+            ...stops.map((s, i) => ({
+              key: `stop-${i}`,
+              kind: "pickup" as const,
+              children: (
+                <AddressBox
+                  label={t("route.stopN", { n: i + 1 })}
+                  address={s.address}
+                  hidden={t("job.addressAfterMatch")}
+                  directionsUrl={
+                    onJob ? googleDirectionsUrl(s.lat !== null && s.lng !== null ? { lat: s.lat, lng: s.lng } : s.address) : undefined
+                  }
+                  directionsLabel={t("map.directionsShort")}
+                />
+              ),
+            })),
+            // before matching: how many stops there are, never where
+            ...(!exact && (deal.details.stops?.length ?? 0) > 0
+              ? [
+                  {
+                    key: "stops",
+                    kind: "pickup" as const,
+                    children: (
+                      <p className="pt-1.5 text-small text-ink-2">{t("route.stopsHidden", { n: deal.details.stops?.length ?? 0 })}</p>
                     ),
                   },
                 ]

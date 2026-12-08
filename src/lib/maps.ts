@@ -14,9 +14,19 @@ const pt = (p: LatLng) => `${p.lat},${p.lng}`;
  * Google Maps directions from the user's current position (or `origin`, e.g. where the helper is).
  * `via` (e.g. the store to pick up from) becomes a waypoint; text works too — Google geocodes it.
  */
-export function googleDirectionsUrl(destination: LatLng | string, via?: LatLng | string | null, origin?: LatLng | null): string {
-  const q = new URLSearchParams({ api: "1", destination: typeof destination === "string" ? destination : pt(destination), travelmode: "driving" });
-  if (via) q.set("waypoints", typeof via === "string" ? via : pt(via));
+export function googleDirectionsUrl(
+  destination: LatLng | string,
+  via?: LatLng | string | null | readonly (LatLng | string)[],
+  origin?: LatLng | null,
+): string {
+  const q = new URLSearchParams({
+    api: "1",
+    destination: typeof destination === "string" ? destination : pt(destination),
+    travelmode: "driving",
+  });
+  // several stops (2026-12-08): Google takes them in order, separated by "|"
+  const stops = (Array.isArray(via) ? via : via ? [via] : []) as (LatLng | string)[];
+  if (stops.length) q.set("waypoints", stops.map((s) => (typeof s === "string" ? s.replaceAll("|", " ") : pt(s))).join("|"));
   if (origin) q.set("origin", pt(origin)); // otherwise Google starts from the phone's own position
   return `https://www.google.com/maps/dir/?${q}`;
 }
@@ -33,6 +43,17 @@ export function googlePlaceUrl(place: LatLng | string): string {
  */
 export function helperStart(d: { pickupLocation?: LatLng | null; location: LatLng | null }): LatLng | null {
   return d.pickupLocation ?? d.location;
+}
+
+/** The route's waypoints for directions: the pickup, then each stop — a pin beats its text. */
+export function routeWaypoints(d: {
+  pickupLocation?: LatLng | null;
+  pickupAddress?: string | null;
+  details?: { stops?: readonly { address: string; lat: number | null; lng: number | null }[] };
+}): (LatLng | string)[] {
+  const first = d.pickupLocation ?? d.pickupAddress ?? null;
+  const stops = (d.details?.stops ?? []).map((s) => (s.lat !== null && s.lng !== null ? { lat: s.lat, lng: s.lng } : s.address));
+  return [...(first ? [first] : []), ...stops];
 }
 
 /** Approximate a pin to a ~300 m grid so helpers can't see a home before they're matched. */

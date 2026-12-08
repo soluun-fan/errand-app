@@ -39,21 +39,23 @@ async function googleSearch(q: string, session: string, near: LatLng | undefined
   return (body.results ?? []).map((r) => ({ ...r, lat: NaN, lng: NaN, source: "google" as const }));
 }
 
-export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void; near?: () => LatLng | undefined }) {
+/**
+ * The search behind a place field (2026-12-08: shared by the map's search box and the address
+ * fields of the post form). Free OpenStreetMap results first; Google only after an explicit tap.
+ * `resolve` turns a picked row into a position (Google rows need one more lookup, which ends the
+ * billing session); null when that lookup failed.
+ */
+export function usePlaceSearch(query: string, near?: () => LatLng | undefined) {
   const nearRef = useRef(near);
   useEffect(() => {
     nearRef.current = near;
   });
-  const t = useT();
   const locale = useLocale();
-  const [q, setQ] = useState("");
   const [results, setResults] = useState<PlaceResult[] | null>(null);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [open, setOpen] = useState(false);
   const [canGoogle, setCanGoogle] = useState(false);
   /** Google's session token while the list shows Google results; null = free results. */
   const [session, setSession] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -64,7 +66,7 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
   }, []);
 
   useEffect(() => {
-    const text = q.trim();
+    const text = query.trim();
     if (text.length < 3) return;
     const ctl = new AbortController();
     const timer = window.setTimeout(() => {
@@ -83,7 +85,49 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
       window.clearTimeout(timer);
       ctl.abort();
     };
-  }, [q, session, locale]);
+  }, [query, session, locale]);
+
+  const reset = () => {
+    setResults(null);
+    setState("idle");
+  };
+  const resolve = async (r: PlaceResult): Promise<PlaceResult | null> => {
+    if (r.source !== "google") return r;
+    const s = session;
+    setSession(null); // the session ends with this lookup; a new search starts a new one
+    try {
+      const res = await fetch(`/api/places/google?${new URLSearchParams({ id: r.id, s: s ?? "" })}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const at = (await res.json()) as LatLng;
+      return { ...r, lat: at.lat, lng: at.lng };
+    } catch {
+      setState("failed");
+      return null;
+    }
+  };
+  return {
+    results,
+    state,
+    google: session !== null,
+    /** offer the "Search on Google" row */
+    canGoogle: canGoogle && session === null && state !== "busy" && results !== null,
+    searchGoogle: () => {
+      reset();
+      setSession(crypto.randomUUID());
+    },
+    stopGoogle: () => setSession(null),
+    reset,
+    resolve,
+  };
+}
+
+export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void; near?: () => LatLng | undefined }) {
+  const t = useT();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const search = usePlaceSearch(q, near);
+  const { results, state } = search;
+  const box = useRef<HTMLDivElement>(null);
 
   // close the list when tapping elsewhere
   useEffect(() => {
@@ -97,22 +141,14 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
   const pick = async (r: PlaceResult) => {
     setQ(r.name);
     setOpen(false);
-    if (r.source !== "google") return onPick(r);
-    const s = session;
-    setSession(null); // the session ends with this lookup; a new search starts a new one
-    try {
-      const res = await fetch(`/api/places/google?${new URLSearchParams({ id: r.id, s: s ?? "" })}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const at = (await res.json()) as LatLng;
-      onPick({ ...r, lat: at.lat, lng: at.lng });
-    } catch {
-      setOpen(true);
-      setState("failed");
-    }
+    const at = await search.resolve(r);
+    if (at) onPick(at);
+    else setOpen(true);
   };
 
   const showList = open && q.trim().length >= 3;
-  const showGoogleRow = canGoogle && !session && state !== "busy" && results !== null;
+  const showGoogleRow = search.canGoogle;
+  const session = search.google;
   return (
     <div ref={box} className="absolute inset-x-3 top-3 z-20">
       <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-[0_2px_6px_rgb(0_0_0/0.2)]">
@@ -123,8 +159,7 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
           onChange={(e) => {
             setQ(e.target.value);
             setOpen(true);
-            setResults(null);
-            setState("idle");
+            search.reset();
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
@@ -142,8 +177,8 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
             aria-label={t("map.searchClear")}
             onClick={() => {
               setQ("");
-              setResults(null);
-              setSession(null);
+              search.reset();
+              search.stopGoogle();
             }}
             className="flex h-8 w-8 flex-none items-center justify-center text-ink-2"
           >
@@ -152,48 +187,69 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
         )}
       </label>
       {showList && (
-        <ul
-          role="listbox"
-          aria-label={t("map.search")}
+        <PlaceResults
+          results={results}
+          state={state}
+          google={session}
+          onPick={(r) => void pick(r)}
+          onGoogle={showGoogleRow ? search.searchGoogle : undefined}
           className="mt-1.5 max-h-64 overflow-y-auto rounded-2xl bg-white py-1 shadow-[0_4px_12px_rgb(0_0_0/0.2)]"
-        >
-          {state === "busy" && !results && <li className="px-4 py-3 text-small text-ink-2">…</li>}
-          {state === "failed" && <li className="px-4 py-3 text-small text-ink-2">{t("map.searchFailed")}</li>}
-          {state !== "failed" && results?.length === 0 && <li className="px-4 py-3 text-small text-ink-2">{t("map.searchNone")}</li>}
-          {results?.map((r) => (
-            <li key={r.id} role="option" aria-selected={false}>
-              <button
-                type="button"
-                className="flex w-full flex-col items-start gap-0.5 px-4 py-2.5 text-left hover:bg-fill focus-visible:bg-fill"
-                onClick={() => void pick(r)}
-              >
-                <span className="text-body font-medium text-ink">{r.name}</span>
-                {r.detail && <span className="text-meta text-ink-2">{r.detail}</span>}
-              </button>
-            </li>
-          ))}
-          {showGoogleRow && (
-            <li className="border-t border-line">
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 px-4 py-3 text-left text-small font-medium text-brand hover:bg-fill focus-visible:bg-fill"
-                onClick={() => {
-                  setResults(null);
-                  setState("idle");
-                  setSession(crypto.randomUUID());
-                }}
-              >
-                <Search size={16} aria-hidden className="flex-none" />
-                {t("map.searchGoogle")}
-              </button>
-            </li>
-          )}
-          {session && results !== null && (
-            // Google's attribution rule: say clearly that these results come from Google Maps
-            <li className="border-t border-line px-4 py-2 text-right text-meta text-ink-2">{t("map.searchGoogleBy")}</li>
-          )}
-        </ul>
+        />
       )}
     </div>
+  );
+}
+
+/** The list of found places (shared by the map's search and the address fields). */
+export function PlaceResults({
+  results,
+  state,
+  google,
+  onPick,
+  onGoogle,
+  className,
+}: {
+  results: PlaceResult[] | null;
+  state: "idle" | "busy" | "failed";
+  google: boolean;
+  onPick: (r: PlaceResult) => void;
+  onGoogle?: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <ul role="listbox" aria-label={t("map.search")} className={className}>
+      {state === "busy" && !results && <li className="px-4 py-3 text-small text-ink-2">…</li>}
+      {state === "failed" && <li className="px-4 py-3 text-small text-ink-2">{t("map.searchFailed")}</li>}
+      {state !== "failed" && results?.length === 0 && <li className="px-4 py-3 text-small text-ink-2">{t("map.searchNone")}</li>}
+      {results?.map((r) => (
+        <li key={r.id} role="option" aria-selected={false}>
+          <button
+            type="button"
+            className="flex w-full flex-col items-start gap-0.5 px-4 py-2.5 text-left hover:bg-fill focus-visible:bg-fill"
+            onClick={() => onPick(r)}
+          >
+            <span className="text-body font-medium text-ink">{r.name}</span>
+            {r.detail && <span className="text-meta text-ink-2">{r.detail}</span>}
+          </button>
+        </li>
+      ))}
+      {onGoogle && (
+        <li className="border-t border-line">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 px-4 py-3 text-left text-small font-medium text-brand hover:bg-fill focus-visible:bg-fill"
+            onClick={onGoogle}
+          >
+            <Search size={16} aria-hidden className="flex-none" />
+            {t("map.searchGoogle")}
+          </button>
+        </li>
+      )}
+      {google && results !== null && (
+        // Google's attribution rule: say clearly that these results come from Google Maps
+        <li className="border-t border-line px-4 py-2 text-right text-meta text-ink-2">{t("map.searchGoogleBy")}</li>
+      )}
+    </ul>
   );
 }

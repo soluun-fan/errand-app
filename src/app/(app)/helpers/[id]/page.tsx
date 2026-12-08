@@ -37,7 +37,7 @@ export default async function HelperProfilePage({ params }: PageProps<"/helpers/
   if (!viewer) return null;
   const id = parseOr(Uuid, (await params).id);
   if (!id) notFound();
-  const [t, p] = await Promise.all([getT(), helperProfile(id)]);
+  const [t, p] = await Promise.all([getT(), helperProfile(id, viewer.profile.id)]);
   if (!p) notFound();
   const me = viewer.profile.id === p.id;
   const [reviews, highlights, saved, mode, typical, invitable, pricing, work] = await Promise.all([
@@ -85,10 +85,14 @@ export default async function HelperProfilePage({ params }: PageProps<"/helpers/
           {(p.experienceYears !== null || p.ageBand !== null || p.transport.length > 0) && (
             <span className="flex flex-wrap justify-center gap-1.5 pt-1">
               {p.experienceYears !== null && p.experienceYears > 0 && (
-                <span className="rounded-full bg-fill px-2.5 py-1 text-caption font-semibold text-ink-2">{t("helperProfile.experience", { n: p.experienceYears })}</span>
+                <span className="rounded-full bg-fill px-2.5 py-1 text-caption font-semibold text-ink-2">
+                  {t("helperProfile.experience", { n: p.experienceYears })}
+                </span>
               )}
               {p.ageBand !== null && (
-                <span className="rounded-full bg-fill px-2.5 py-1 text-caption font-semibold text-ink-2">{t("helperProfile.ageBand", { band: ageBandLabel(p.ageBand) })}</span>
+                <span className="rounded-full bg-fill px-2.5 py-1 text-caption font-semibold text-ink-2">
+                  {t("helperProfile.ageBand", { band: ageBandLabel(p.ageBand) })}
+                </span>
               )}
               {p.transport.map((m) => (
                 <span key={m} className="rounded-full bg-fill px-2.5 py-1 text-caption font-semibold text-ink-2">
@@ -187,7 +191,11 @@ export default async function HelperProfilePage({ params }: PageProps<"/helpers/
           {work.length === 0 ? (
             <p className="rounded-card bg-bg p-4 text-small text-ink-2 shadow-card">{t("workPhotos.portfolioEmptyMine")}</p>
           ) : (
-            <PortfolioGrid photos={work} t={t} action={(ph) => (me ? <WorkPhotoRemove photoId={ph.id} t={t} /> : <WorkPhotoReport photoId={ph.id} t={t} />)} />
+            <PortfolioGrid
+              photos={work}
+              t={t}
+              action={(ph) => (me ? <WorkPhotoRemove photoId={ph.id} t={t} /> : <WorkPhotoReport photoId={ph.id} t={t} />)}
+            />
           )}
         </section>
       )}
@@ -229,7 +237,11 @@ export default async function HelperProfilePage({ params }: PageProps<"/helpers/
         )}
       </section>
 
-      {organizations.map((o) => <Link key={o.id} href={`/orgs/${o.id}`} className="rounded-card bg-bg p-4 font-semibold text-brand-ink shadow-card">{t("org.via", { name: o.name })}</Link>)}
+      {organizations.map((o) => (
+        <Link key={o.id} href={`/orgs/${o.id}`} className="rounded-card bg-bg p-4 font-semibold text-brand-ink shadow-card">
+          {t("org.via", { name: o.name })}
+        </Link>
+      ))}
       {!me && (
         <PrimaryBar>
           {/* a direct request: the post form, sent to this helper first */}

@@ -59,6 +59,8 @@ const ACTIONS = new Set([
   "helper_revoked",
   "helper_computer_on",
   "helper_computer_off",
+  "profile_demo_on",
+  "profile_demo_off",
 ] as const);
 type ActionKey = typeof ACTIONS extends Set<infer K> ? K : never;
 

@@ -116,8 +116,11 @@ export interface ProofView {
   removed: boolean;
 }
 
-/** A deal's proofs with signed read URLs (valid 1 h). Call only after checking the viewer may see the deal. */
-export async function proofsFor(dealId: string, { includeRemoved = false } = {}): Promise<ProofView[]> {
+/**
+ * A deal's proofs with signed read URLs (valid 1 h). Call only after checking the viewer may see the deal.
+ * The automatic photo checks (`flags`) come back only with `withFlags`, for Ops (2026-12-08 audit H4).
+ */
+export async function proofsFor(dealId: string, { includeRemoved = false, withFlags = false } = {}): Promise<ProofView[]> {
   const db = createAdminClient();
   let q = db
     .from("proofs")
@@ -150,7 +153,7 @@ export async function proofsFor(dealId: string, { includeRemoved = false } = {})
     isVideo: (r.mime ?? "").startsWith("video/"),
     amount: r.amount === null ? null : Number(r.amount),
     note: r.note ?? null,
-    flags: r.flags ?? [],
+    flags: withFlags ? (r.flags ?? []) : [],
     at: Date.parse(r.created_at),
     uploadedBy: r.uploaded_by,
     removed: r.removed_at !== null,

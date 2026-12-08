@@ -631,3 +631,14 @@ Owner: "yes on disputes", with a 12-hour reply window for the helper. The terms 
 ## 2026-12-02 — Ops can skip the helper's reply window for safety or fraud
 
 - Owner said yes: in a safety or fraud dispute Ops can refund or split at once, without waiting out the helper's reply window. A checkbox on the refund and split sheets (shown only while the window is open) sends `urgent` with the `resolve` command. The note is still required, and the audit entry and the `dispute_resolved` event record `urgent`.
+
+## 2026-12-08 — Places that fit the job (post flow U1–U5)
+
+- Owner approved the audit's U1–U5 and asked for 1, 2 or many places. Shop, deliver, carry and other take a pickup, up to `MAX_STOPS` (3) stops and a drop-off; escort stays A → B; one-place kinds can add a pickup. Stops live in `details.stops` (no migration) and are shown only to the matched helper.
+- Owner: no fixed per-stop fee. A stop costs only the distance it adds: measured along the route when every place is pinned, else the customer's km but never below the pinned part of the route.
+
+## 2026-12-08 — Customers see only real, checked people (audit H1–H4)
+
+- `profiles.demo` marks a seed or test account. It keeps working, but never appears in the helper directory, reviews, the landing board or `public_stats`. Ops toggles it on `/ops/helpers`; the seed script sets it and refuses non-local databases unless `SEED_TARGET` names the host. Live cleanup is by hand: `scripts/cleanup-demo-data.sql` (lists, then hides; deletes nothing).
+- The directory, picking a helper by name and the public helper count need `kyc_level >= 3` (a real ID review). Private-test pilots stay invitable only while test mode is on.
+- Photo checks (`proofs.flags`, `ai`, `sha256`, `dhash`) are Ops-only: `proofsFor` drops flags unless `withFlags`, and signed-in users lost select on those columns. Customers see just the photos (owner 2026-12-02: photos are reassurance).

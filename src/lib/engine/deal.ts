@@ -8,9 +8,19 @@
  *
  * Illegal transitions throw `EngineError`; they never partially apply.
  */
-import { DEFAULT_CONFIG, HOUR_MS, MINUTE_MS, customerChoosesHelper, categoryTrust, type CategoryId, type EngineConfig } from "./config";
+import {
+  DEFAULT_CONFIG,
+  HOUR_MS,
+  MAX_STOPS,
+  MINUTE_MS,
+  MULTI_STOP_CATEGORIES,
+  customerChoosesHelper,
+  categoryTrust,
+  type CategoryId,
+  type EngineConfig,
+} from "./config";
 import { EngineError, assertMoney, fail } from "./errors";
-import { roadKm } from "./geo";
+import { routeKm } from "./geo";
 import { ext, payable } from "./ledger";
 import {
   amountDue,
@@ -33,6 +43,7 @@ import {
   type HelperBadges,
   type Invite,
   type PriceChange,
+  type RouteStop,
   type TaskConditions,
   type TaskRules,
 } from "./types";
@@ -309,6 +320,40 @@ const clean = (s: string | null | undefined, max = 200) => {
   return v === "" ? null : v;
 };
 
+/**
+ * Stops between the pickup and the drop-off (2026-12-08): only on kinds that allow them and only
+ * with a pickup; each needs an address, a pin is optional (and must be inside Mongolia).
+ */
+function cleanStops(category: CategoryId, hasPickup: boolean, raw: unknown): RouteStop[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) fail("INVALID_INPUT", "Stops must be a list");
+  const list = (raw as Partial<RouteStop>[]).filter((s) => typeof s?.address === "string" && s.address.trim() !== "");
+  if (list.length === 0) return [];
+  if (!hasPickup || !MULTI_STOP_CATEGORIES.includes(category)) fail("INVALID_INPUT", "This task cannot have stops");
+  if (list.length > MAX_STOPS) fail("INVALID_INPUT", `At most ${MAX_STOPS} stops`);
+  return list.map((s) => {
+    const noLat = s.lat === null || s.lat === undefined;
+    const noLng = s.lng === null || s.lng === undefined;
+    if (noLat !== noLng) fail("INVALID_INPUT", "A stop needs both lat and lng, or neither");
+    const pin = noLat ? null : validLocation({ lat: s.lat as number, lng: s.lng as number });
+    return { address: (s.address as string).trim().slice(0, 200), lat: pin?.lat ?? null, lng: pin?.lng ?? null };
+  });
+}
+
+/**
+ * The trip's distance (2026-12-08). Every place pinned: measured from the map along the route,
+ * never the client's number. Some stop unpinned: the customer's estimate, but never shorter than
+ * the measured route through the pinned places. Otherwise the customer's estimate.
+ */
+function tripKm(clientKm: number, pickup: GeoPoint | null, drop: GeoPoint | null, stops: RouteStop[]): number {
+  if (!pickup || !drop) return clientKm;
+  const pinned = stops.flatMap((s) => (s.lat !== null && s.lng !== null ? [{ lat: s.lat, lng: s.lng }] : []));
+  const measured = routeKm([pickup, ...pinned, drop]);
+  if (pinned.length === stops.length) return measured;
+  // an unpinned stop can only add distance: never below the pinned part of the route (money review 2026-12-08)
+  return Number.isFinite(clientKm) ? Math.max(clientKm, measured) : clientKm;
+}
+
 function normalizeDetails(category: CategoryId, raw: Partial<ErrandDetails> | undefined): ErrandDetails {
   const d = { ...DEFAULT_DETAILS, ...raw };
   if (!Number.isFinite(d.km) || d.km < 0 || d.km > 100) fail("INVALID_INPUT", "Distance must be between 0 and 100 km");
@@ -341,6 +386,7 @@ function normalizeDetails(category: CategoryId, raw: Partial<ErrandDetails> | un
     quotedFee: 0,
     counterMax: 0,
     require: cleanConditions(d.require),
+    ...(d.stops && d.stops.length > 0 ? { stops: d.stops } : {}),
   };
 }
 
@@ -363,11 +409,13 @@ export function createErrand(input: NewErrandInput, ctx: Ctx, cfg: EngineConfig 
   const location = validLocation(input.location);
   // any kind may have a pickup: the customer chooses one place or two (2026-11-26)
   const pickupLocation = validLocation(input.pickupLocation);
-  // Both pins: the distance comes from the map, never from the client's number.
-  const details = normalizeDetails(
-    input.category,
-    location && pickupLocation ? { ...input.details, km: roadKm(pickupLocation, location) } : input.details,
-  );
+  const stops = cleanStops(input.category, Boolean(input.pickupAddress?.trim()), input.details?.stops);
+  // All pins: the distance comes from the map, never from the client's number.
+  const details = normalizeDetails(input.category, {
+    ...input.details,
+    km: tripKm(Number(input.details?.km ?? DEFAULT_DETAILS.km), pickupLocation, location, stops),
+    stops,
+  });
   const startsAt = scheduledAt ?? ctx.now;
   if (categoryTrust(input.category) === "care" && !careTimeOk(startsAt, details.minutes, cfg)) {
     fail(

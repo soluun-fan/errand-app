@@ -387,7 +387,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
             className={`flex min-h-10 items-center gap-2 rounded-full px-3.5 text-small font-semibold ${online ? "bg-held-bg text-held" : "bg-fill text-ink-2"}`}
           >
             <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${online ? "bg-held" : "bg-ink-3"}`} />
-            {online ? t("job.pillOnline", { km: presence?.radiusKm ?? 3 }) : t("job.offline")}
+            {online ? t("job.pillOnline", { km: presence?.radiusKm ?? 3 }) : t("job.pillOffline")}
           </a>,
         )}
         <AutoRefresh seconds={online ? 10 : 30} />

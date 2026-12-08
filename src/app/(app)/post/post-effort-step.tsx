@@ -4,26 +4,18 @@ import { PriceDeltaCard, ToggleRow } from "@/components/choice";
 import { Ico } from "@/components/icon";
 import { Note, chipClass, field, fieldLabel } from "@/components/ui";
 import { useT } from "@/i18n/client";
-import {
-  categoryConfig,
-  categoryTrust,
-  heldItemBudget,
-  isNight,
-  quoteFee,
-  type EngineConfig,
-  type ErrandDetails,
-} from "@/lib/engine";
+import { categoryConfig, categoryTrust, heldItemBudget, isNight, quoteFee, type EngineConfig, type ErrandDetails } from "@/lib/engine";
 import { fmtMoney, toUbLocal } from "@/lib/format";
 import { CalendarDays, DoorOpen, Hand, Receipt, Ruler, ShoppingBag, Weight, Wrench } from "lucide-react";
 
 import type { Dispatch, SetStateAction } from "react";
 import { DURATIONS, KM, digits, twoPlaces, type Draft } from "./post-draft";
+/** When and how long (its own screen; under one line on quick kinds): the time, the length, the extras. */
 export function PostEffortStep({
   d,
   setD,
   cfg,
   details,
-  measuredKm,
   startsAt,
   now,
   travelMinutes,
@@ -34,7 +26,6 @@ export function PostEffortStep({
   setD: Dispatch<SetStateAction<Draft>>;
   cfg: EngineConfig;
   details: ErrandDetails;
-  measuredKm: number | null;
   startsAt: number;
   now: number;
   travelMinutes: number;
@@ -43,52 +34,12 @@ export function PostEffortStep({
 }) {
   const t = useT();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-  const twoPoint = twoPlaces(d);
   const isCarry = d.category === "carry";
   const care = categoryTrust(d.category) === "care";
-  const buys = categoryConfig(d.category).items;
-  const direct = cfg.payMode === "direct";
-  const itemBudget = buys && d.buyForMe ? Number(digits(d.itemBudget) || 0) : 0;
   const stairs = quote.lines.find((l) => l.key === "stairs");
-  const backLeg = quoteFee(d.category, { ...details, roundTrip: true }, cfg, startsAt).lines.find((l) => l.key === "roundTrip");
   const needTwo = quote.peopleRequired === 2;
   return (
     <>
-      {twoPoint && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-body font-medium text-ink-2">{t("task.distance")}</legend>
-          {measuredKm !== null ? (
-            <p className="rounded-input bg-fill px-4 py-3 text-lead font-medium">
-              <Ico as={Ruler} /> {t("map.measured", { km: measuredKm.toFixed(1) })}
-            </p>
-          ) : (
-            <>
-              <div className="flex gap-2" role="radiogroup">
-                {KM.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="radio"
-                    aria-checked={d.km === k}
-                    onClick={() => set("km", k)}
-                    className={chipClass(d.km === k)}
-                  >
-                    ~{k} км
-                  </button>
-                ))}
-              </div>
-              <p className="text-small text-ink-2">{t("map.noPickupPin")}</p>
-            </>
-          )}
-          <ToggleRow
-            icon="↩"
-            title={t("task.roundTrip")}
-            sub={backLeg ? `${t("task.roundTripSub")} · +${fmtMoney(backLeg.amount)}` : t("task.roundTripSub")}
-            checked={d.roundTrip}
-            onChange={(v) => set("roundTrip", v)}
-          />
-        </fieldset>
-      )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-body font-medium text-ink-2">{t("task.when")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
@@ -225,6 +176,80 @@ export function PostEffortStep({
           {needTwo && <Note tone="warn">{t("task.needTwo")}</Note>}
         </fieldset>
       )}
+    </>
+  );
+}
+
+/** The trip's length and the way back (the places screen): measured from the pins, else a rough guess. */
+export function PostDistance({
+  d,
+  setD,
+  cfg,
+  details,
+  measuredKm,
+  startsAt,
+}: {
+  d: Draft;
+  setD: Dispatch<SetStateAction<Draft>>;
+  cfg: EngineConfig;
+  details: ErrandDetails;
+  measuredKm: number | null;
+  startsAt: number;
+}) {
+  const t = useT();
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const twoPoint = twoPlaces(d);
+  const backLeg = quoteFee(d.category, { ...details, roundTrip: true }, cfg, startsAt).lines.find((l) => l.key === "roundTrip");
+  return (
+    <>
+      {twoPoint && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-body font-medium text-ink-2">{t("task.distance")}</legend>
+          {measuredKm !== null ? (
+            <p className="rounded-input bg-fill px-4 py-3 text-lead font-medium">
+              <Ico as={Ruler} /> {t("map.measured", { km: measuredKm.toFixed(1) })}
+            </p>
+          ) : (
+            <>
+              <div className="flex gap-2" role="radiogroup">
+                {KM.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={d.km === k}
+                    onClick={() => set("km", k)}
+                    className={chipClass(d.km === k)}
+                  >
+                    ~{k} км
+                  </button>
+                ))}
+              </div>
+              <p className="text-small text-ink-2">{t("map.noPickupPin")}</p>
+            </>
+          )}
+          <ToggleRow
+            icon="↩"
+            title={t("task.roundTrip")}
+            sub={backLeg ? `${t("task.roundTripSub")} · +${fmtMoney(backLeg.amount)}` : t("task.roundTripSub")}
+            checked={d.roundTrip}
+            onChange={(v) => set("roundTrip", v)}
+          />
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+/** Shopping money (the "what" screen, beside the list): who pays the shop, and up to how much. */
+export function PostShopMoney({ d, setD, cfg }: { d: Draft; setD: Dispatch<SetStateAction<Draft>>; cfg: EngineConfig }) {
+  const t = useT();
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const buys = categoryConfig(d.category).items;
+  const direct = cfg.payMode === "direct";
+  const itemBudget = buys && d.buyForMe ? Number(digits(d.itemBudget) || 0) : 0;
+  return (
+    <>
       {buys && (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-body font-medium text-ink-2">{t("task.buyTitle")}</legend>
@@ -252,9 +277,9 @@ export function PostEffortStep({
               <input
                 className={`${field} text-title-lg font-bold tabular-nums`}
                 inputMode="numeric"
-                value={d.itemBudget}
+                value={d.itemBudget ? Number(digits(d.itemBudget)).toLocaleString("en-US") : ""}
                 placeholder="20,000"
-                onChange={(e) => set("itemBudget", digits(e.target.value))}
+                onChange={(e) => set("itemBudget", digits(e.target.value).slice(0, 9))}
               />
               <span className="text-small font-normal">{t("post.itemsHelp")}</span>
             </label>
@@ -275,7 +300,7 @@ export function PostEffortStep({
           )}
           {d.buyForMe && <p className="text-small text-ink-2">{t(direct ? "direct.itemsRule" : "task.overBudgetRule")}</p>}
         </fieldset>
-      )}{" "}
+      )}
     </>
   );
 }

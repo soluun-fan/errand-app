@@ -35,7 +35,9 @@ Sign in with a demo number — no SMS is sent, the code is always **123456**:
 2. `npx supabase db push` to apply the migrations.
 3. Auth → Providers → Phone: enable it, configure an SMS provider (a placeholder works for test
    numbers), and add the demo numbers above under *Test phone numbers* with OTP `123456`.
-4. Put the project URL and keys in `.env.local`, then `npm run seed`.
+4. Put the project URL and keys in `.env.local`, then `SEED_TARGET=<ref>.supabase.co npm run seed`.
+   The seed refuses any non-local database unless `SEED_TARGET` names its host: never seed production.
+   Seeded people are marked `demo` and stay out of everything customers see.
 
 ## Commands
 

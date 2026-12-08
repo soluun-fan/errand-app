@@ -20,17 +20,31 @@ export interface PublicRequest {
 
 const SHOWN: DealStatus[] = ["open", "awaiting_payment", "matched", "in_progress", "check", "released"];
 
+/** Seed and test accounts (profiles.demo): their tasks never reach the public landing (2026-12-08 audit H1/H2). */
+async function demoIds(): Promise<string[]> {
+  const { data, error } = await createAdminClient().from("profiles").select("id").eq("demo", true).limit(200).returns<{ id: string }[]>();
+  return error ? [] : (data ?? []).map((r) => r.id);
+}
+
+/** PostgREST `not in` list; an empty list would be a syntax error, so it matches nobody instead. */
+const notIn = (ids: string[]) => `(${(ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).join(",")})`;
+
 export async function recentRequests(limit = 5): Promise<PublicRequest[]> {
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const demo = await demoIds();
   const { data, error } = await createAdminClient()
     .from("deals")
     .select("category, fee, status, created_at")
     .eq("type", "errand")
-    .in("category", LAUNCH_CATEGORIES.map(c => c.id))
+    .in(
+      "category",
+      LAUNCH_CATEGORIES.map((c) => c.id),
+    )
     .in("status", SHOWN)
     .gte("created_at", since)
     // the pilot's own test tasks are titled "[verify] …"; keep them out of public view
     .not("title", "ilike", "[verify]%")
+    .not("customer_id", "in", notIn(demo))
     .order("created_at", { ascending: false })
     .limit(limit)
     .returns<{ category: CategoryId; fee: number; status: DealStatus; created_at: string }[]>();
@@ -68,7 +82,10 @@ export async function openRequests(
     .from("deals")
     .select("id, title, category, fee, commission_bps, details, scheduled_at, item_budget, mode, match_by")
     .eq("type", "errand")
-    .in("category", LAUNCH_CATEGORIES.map(c => c.id))
+    .in(
+      "category",
+      LAUNCH_CATEGORIES.map((c) => c.id),
+    )
     .eq("status", "open")
     .not("title", "ilike", "[verify]%")
     // a task sent to one helper first isn't on the board until it opens to everyone
@@ -76,17 +93,33 @@ export async function openRequests(
   if (opts.category) q = q.eq("category", opts.category);
   if (opts.minPay) q = q.gte("fee", opts.minPay);
   if (opts.excludeCustomer) q = q.neq("customer_id", opts.excludeCustomer); // your own posts aren't "to browse"
+  // the public landing never shows a seed/test account's task; signed-in helpers (withTitles) still can, for testing
+  if (!opts.withTitles) q = q.not("customer_id", "in", notIn(await demoIds()));
   const { data, error } = await q
     .order(opts.sort === "pay" ? "fee" : "created_at", { ascending: false })
     .limit(limit)
-    .returns<{ id: string; title: string; category: CategoryId; fee: number; commission_bps: number; details: { people?: number; km?: number; minutes?: number; variety?: JobVariety; require?: TaskConditions } | null; scheduled_at: string | null; item_budget: number; mode: string; match_by: string | null }[]>();
+    .returns<
+      {
+        id: string;
+        title: string;
+        category: CategoryId;
+        fee: number;
+        commission_bps: number;
+        details: { people?: number; km?: number; minutes?: number; variety?: JobVariety; require?: TaskConditions } | null;
+        scheduled_at: string | null;
+        item_budget: number;
+        mode: string;
+        match_by: string | null;
+      }[]
+    >();
   if (error) return [];
   return (data ?? []).map((r) => {
     return {
       id: r.id,
       category: r.category,
       // the engine's split, same as the job screen (CLAUDE.md: money computed by the engine only)
-      pay: errandSplit({ fee: Number(r.fee), itemBudget: 0, receipt: null, serviceFee: 0, commissionBps: Number(r.commission_bps ?? 0) }).helperFeeNet,
+      pay: errandSplit({ fee: Number(r.fee), itemBudget: 0, receipt: null, serviceFee: 0, commissionBps: Number(r.commission_bps ?? 0) })
+        .helperFeeNet,
       people: r.details?.people === 2 ? 2 : 1,
       km: Number(r.details?.km ?? 0),
       minutes: Number(r.details?.minutes ?? 30),
