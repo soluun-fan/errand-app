@@ -99,7 +99,7 @@ fieldset {
 }
 
 /* Every interactive element has a visible keyboard location, including cards and disclosures. */
-:where(a, button, summary, input, select, textarea):focus-visible {
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--color-brand-ink);
   outline-offset: 3px;
 }
@@ -256,12 +256,16 @@ dialog[open]::backdrop {
 .map-pin[data-dropped="true"] {
   animation: map-drop 260ms ease-out;
 }
-/* calmer MapLibre chrome: small attribution, no blue focus box on the canvas */
+/* Calmer MapLibre chrome; keep keyboard focus inside the clipped map container. */
 .maplibregl-ctrl-attrib.maplibregl-compact {
   font-size: 10px;
 }
-.maplibregl-canvas:focus {
+.maplibregl-canvas:focus:not(:focus-visible) {
   outline: none;
+}
+.maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--color-brand-ink);
+  outline-offset: -3px;
 }
 @media (prefers-reduced-motion: reduce) {
   .map-me::after {

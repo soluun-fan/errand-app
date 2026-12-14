@@ -218,7 +218,7 @@ export function WorkReady({
     <section
       aria-labelledby="ready-title"
       // grows while the location map is open, so the map is never cut off inside the card
-      className={`flex flex-col rounded-card border-2 border-brand bg-bg p-4 text-left shadow-card ${picking ? "" : "max-h-[70vh] overflow-y-auto"}`}
+      className={`flex flex-col rounded-card border-2 border-brand bg-bg p-4 text-left shadow-card ${picking ? "" : "max-h-[70svh] overflow-y-auto"}`}
     >
       <h2 id="ready-title" className="text-title font-bold">
         {t("workReady.title")}

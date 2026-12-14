@@ -55,7 +55,7 @@ export function LivePanel({
       aria-label={t("live.label")}
       // phones: the whole first screen above the tab bar, like Google Maps navigating (owner,
       // 2026-12-01: "that amount"); the web: map and status side by side
-      className="flex h-[calc(100svh-6.5rem-env(safe-area-inset-bottom))] min-h-[30rem] flex-col overflow-hidden rounded-card bg-bg shadow-float md:grid md:h-[62vh] md:min-h-96 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+      className="flex h-[calc(100svh-6.5rem-env(safe-area-inset-bottom))] min-h-[30rem] flex-col overflow-hidden rounded-card bg-bg shadow-float md:grid md:h-[62svh] md:min-h-96 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
     >
       {markers.length > 0 ? (
         <TaskMap
