@@ -401,7 +401,7 @@ export function CallPanel({
             className="absolute right-4 top-4 h-40 w-28 rounded-card object-cover shadow-float"
           />
         )}
-        <div className="relative z-10 mt-auto flex flex-col items-center gap-5 bg-gradient-to-t from-ink/90 to-transparent p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="relative z-10 mt-auto flex flex-col items-center gap-5 scrim-up p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <p className="text-title-lg font-semibold">{name}</p>
           <p className="text-small text-white/80" role="status">
             {phase === "outgoing"

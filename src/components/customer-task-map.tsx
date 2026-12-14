@@ -68,7 +68,7 @@ export function CustomerTaskMap({
     <MapHero backHref="/" backLabel={t("common.back")} caption={caption ? <span role="status">{caption}</span> : undefined}>
       <TaskMap
         rounded={false}
-        className="h-[44vh] min-h-64"
+        className="h-[44svh] min-h-64"
         markers={markers}
         route={[...(helper ? [helper] : []), ...(pickup ? [pickup] : []), ...(destination ? [destination] : [])]}
         openUrl={

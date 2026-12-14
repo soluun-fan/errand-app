@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { SubmitButton } from "@/components/sheet";
-import { Note, btn, field, fieldLabel } from "@/components/ui";
+import { Note, btn, codeText, field, fieldLabel } from "@/components/ui";
 import { useT } from "@/i18n/client";
 import { formatMnPhone } from "@/lib/phone";
 import type { LoginChallengeView } from "@/lib/verify-mn-login";
@@ -10,7 +10,17 @@ import { login, type LoginState } from "./actions";
 
 const initial: LoginState = { step: "phone" };
 
-export function LoginForm({ showDemoHint, verifyMn, pending, next = "/" }: { showDemoHint: boolean; verifyMn: boolean; pending: LoginChallengeView | null; next?: string }) {
+export function LoginForm({
+  showDemoHint,
+  verifyMn,
+  pending,
+  next = "/",
+}: {
+  showDemoHint: boolean;
+  verifyMn: boolean;
+  pending: LoginChallengeView | null;
+  next?: string;
+}) {
   const t = useT();
   const [state, action, busy] = useActionState<LoginState, FormData>(login, pending ? { step: "verify-mn", view: pending } : initial);
   const checkForm = useRef<HTMLFormElement>(null);
@@ -37,15 +47,31 @@ export function LoginForm({ showDemoHint, verifyMn, pending, next = "/" }: { sho
     return (
       <form action={action} ref={checkForm} className="flex flex-col gap-4">
         <input type="hidden" name="next" value={next} />
-        {expired ? <Note tone="warn">{t("verifyRecipient.expired")}</Note> : <>
-          <p>{state.view.displayInstruction}</p>
-          <a href={state.view.smsUri} className={btn.primary}>{t("verifyRecipient.openSms")}</a>
-          <p className="text-small text-ink-2">{t("login.smsReturn")}</p>
-          <p role="status" className="text-small text-ink-2">{t("verifyRecipient.waiting")}</p>
-        </>}
-        {state.error && <p role="alert" className="text-small text-danger">{state.error}</p>}
-        <button type="submit" disabled={busy} className={btn.secondary}>{t("login.checkStatus")}</button>
-        <button name="intent" value="change-number" className={btn.text}>{t("login.otherNumber")}</button>
+        {expired ? (
+          <Note tone="warn">{t("verifyRecipient.expired")}</Note>
+        ) : (
+          <>
+            <p>{state.view.displayInstruction}</p>
+            <a href={state.view.smsUri} className={btn.primary}>
+              {t("verifyRecipient.openSms")}
+            </a>
+            <p className="text-small text-ink-2">{t("login.smsReturn")}</p>
+            <p role="status" className="text-small text-ink-2">
+              {t("verifyRecipient.waiting")}
+            </p>
+          </>
+        )}
+        {state.error && (
+          <p role="alert" className="text-small text-danger">
+            {state.error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className={btn.secondary}>
+          {t("login.checkStatus")}
+        </button>
+        <button name="intent" value="change-number" className={btn.text}>
+          {t("login.otherNumber")}
+        </button>
       </form>
     );
   }
@@ -58,14 +84,14 @@ export function LoginForm({ showDemoHint, verifyMn, pending, next = "/" }: { sho
         {state.devCode && (
           <Note tone="warn">
             {t("login.devCode", { code: "" })}
-            <b className="font-mono text-lead tracking-widest">{state.devCode}</b>
+            <b className={`${codeText} text-lead tracking-widest`}>{state.devCode}</b>
           </Note>
         )}
         <label className={fieldLabel}>
           {t("login.code")}
           <input
             name="code"
-            className={`${field} text-center text-headline tracking-[0.4em]`}
+            className={`${field} ${codeText} text-center text-headline tracking-[0.4em]`}
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="\d{6}"

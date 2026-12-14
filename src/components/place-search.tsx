@@ -115,7 +115,7 @@ export function PlaceSearch({ onPick, near }: { onPick: (p: PlaceResult) => void
   const showGoogleRow = canGoogle && !session && state !== "busy" && results !== null;
   return (
     <div ref={box} className="absolute inset-x-3 top-3 z-20">
-      <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-[0_2px_6px_rgb(0_0_0/0.2)]">
+      <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-[0_2px_6px_rgb(0_0_0/0.2)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-ink">
         <Search size={18} aria-hidden className="flex-none text-ink-2" />
         <input
           id="place-search"

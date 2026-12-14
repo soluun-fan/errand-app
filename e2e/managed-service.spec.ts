@@ -94,7 +94,7 @@ test("the customer pays the full amount; after confirming, the helper withdraws 
   const o = await ops.newPage();
   await o.goto("/ops/withdrawals");
   // the innermost box holding both this reference and its "record the transfer" button is its card
-  const record = "Дууссан банкны шилжүүлгийг бүртгэх";
+  const record = "Шилжүүлснийг бүртгэх";
   const card = o.locator(":is(div, section)", { hasText: w!.reference }).filter({ has: o.getByRole("button", { name: record }) }).last();
   await expect(card.getByText(acct!.account_number, { exact: true })).toBeVisible();
   await expect(card.getByText("Эхний шилжүүлэг — дансыг одоо шалгана")).toBeVisible();

@@ -16,7 +16,7 @@ import { StepTracker } from "@/components/step-tracker";
 import { TaskPhotoGrid } from "@/components/task-photo-grid";
 import { TaskPhotoManager } from "@/components/task-photo-manager";
 import { TimelineList } from "@/components/timeline-list";
-import { Card, FlowHeader, HeldBadge, Note, PrimaryBar, SegmentedLinks, btn, field, fieldLabel } from "@/components/ui";
+import { Card, FlowHeader, HeldBadge, Note, PrimaryBar, SegmentedLinks, btn, codeText, field, fieldLabel } from "@/components/ui";
 import { recommendReasons } from "@/lib/dispatch/plan";
 import type { T } from "@/i18n";
 import type { OnTime } from "@/lib/badges";
@@ -553,7 +553,7 @@ export function DealView(p: DealViewProps) {
           <h2 className="font-bold">
             <Ico as={Hash} /> {t("conditions.codeTitle")}
           </h2>
-          <p className="text-display-lg font-extrabold tracking-[0.3em] tabular-nums text-brand-ink">{p.handoverCode}</p>
+          <p className={`${codeText} text-display-lg font-extrabold tracking-[0.3em] text-brand-ink`}>{p.handoverCode}</p>
           <p className="text-small text-ink-2">{t("conditions.codeSub")}</p>
         </section>
       )}

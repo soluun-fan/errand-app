@@ -13,7 +13,7 @@ import { TaskMap, type MapMarker } from "@/components/task-map";
 import { ConfirmSheet } from "@/components/sheet";
 import { AddressBox, DetailRows, DetailSection, DetailTitle, MapHero, RouteStops } from "@/components/detail";
 import { StatusBadge } from "@/components/status-badge";
-import { FlowHeader, HeldBadge, Note, PrimaryBar, btn, field, fieldLabel } from "@/components/ui";
+import { FlowHeader, HeldBadge, Note, PrimaryBar, btn, codeText, field, fieldLabel } from "@/components/ui";
 import { getLocale, getT } from "@/i18n/server";
 import { getViewer } from "@/lib/auth";
 import { getJobForHelper, publicProfiles, timeline } from "@/lib/deals/queries";
@@ -364,7 +364,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                 maxLength={4}
                 required
                 autoComplete="off"
-                className={`${field} text-center text-headline font-bold tracking-[0.3em] tabular-nums`}
+                className={`${field} ${codeText} text-center text-headline font-bold tracking-[0.3em]`}
               />
             </label>
           )}
@@ -504,7 +504,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             rounded={false}
             route={markers}
             routeFromMe={deal.status === "open" || deal.status === "awaiting_payment" || onJob}
-            className="h-[44vh] min-h-64"
+            className="h-[44svh] min-h-64"
             // tap the map: Google Maps with the route (approximate area until the helper is matched)
             openUrl={
               exact

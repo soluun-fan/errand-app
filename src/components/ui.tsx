@@ -7,6 +7,13 @@ import { TONE_CLASS, type Tone } from "@/lib/labels";
  * Primitives (docs/ui.md). Touch targets ≥ 48 px; the primary CTA is 56 px, orange (style B).
  * One primary per screen; everything else is secondary (white), small (dark) or text.
  */
+/**
+ * Codes people read out or type (handover code, sign-in code, bank references): the phone's
+ * monospace face, where 0 has a slash or dot and can't pass for the letter О (polish 2026-12-14:
+ * Onest has no slashed zero).
+ */
+export const codeText = "font-mono slashed-zero tabular-nums";
+
 const base =
   "press inline-flex items-center justify-center gap-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed";
 export const btn = {
@@ -68,8 +75,9 @@ export const hero = {
   fitTitleWidth: "lg:w-0 lg:min-w-full",
   main: "flex min-w-0 flex-col gap-5",
   search:
-    "flex min-h-14 items-center gap-2 rounded-cta bg-bg py-1.5 pl-4 pr-1.5 shadow-float md:min-h-16 md:border-2 md:border-ink md:shadow-none",
-  searchGo: "press flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-input bg-brand px-3 text-white md:min-h-12 md:px-5 md:text-lead md:font-bold",
+    "flex min-h-14 items-center gap-2 rounded-cta bg-bg py-1.5 pl-4 pr-1.5 shadow-float focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-brand-ink md:min-h-16 md:border-2 md:border-ink md:shadow-none",
+  searchGo:
+    "press flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-input bg-brand px-3 text-white md:min-h-12 md:px-5 md:text-lead md:font-bold",
   /** chip shape; add `hero.chipPlain` (or ink colours for the draft chip) */
   chip: "press inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-small font-medium md:min-h-10",
   chipPlain: "border-line bg-bg text-ink",
@@ -86,11 +94,30 @@ export const SeeAllArrow = () => <ArrowRight aria-hidden size={15} />;
  * One heading for every content section (PleaseHelp-style): the title, an optional grey line under
  * it, and "See all →" on the right, bottom-aligned. `lg` is the public landing page's larger scale.
  */
-export function SectionHeader({ title, sub, more, size = "md", id }: { title: string; sub?: string; more?: ReactNode; size?: "md" | "lg"; id?: string }) {
+export function SectionHeader({
+  title,
+  sub,
+  more,
+  size = "md",
+  id,
+}: {
+  title: string;
+  sub?: string;
+  more?: ReactNode;
+  size?: "md" | "lg";
+  id?: string;
+}) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
       <div className="min-w-0">
-        <h2 id={id} className={size === "lg" ? "text-headline font-extrabold tracking-tight md:text-display" : "text-title font-bold tracking-tight md:text-headline"}>
+        <h2
+          id={id}
+          className={
+            size === "lg"
+              ? "text-headline font-extrabold tracking-tight md:text-display"
+              : "text-title font-bold tracking-tight md:text-headline"
+          }
+        >
           {title}
         </h2>
         {sub && <p className={`mt-1 text-ink-2 ${size === "lg" ? "text-body" : "text-small"}`}>{sub}</p>}
@@ -101,9 +128,24 @@ export function SectionHeader({ title, sub, more, size = "md", id }: { title: st
 }
 
 /** A row that opens another screen: icon, label, optional count, chevron. `card`: standalone; otherwise a row inside a list card. */
-export function LinkRow({ href, icon: Icon, label, count, card = false }: { href: string; icon: LucideIcon; label: string; count?: number; card?: boolean }) {
+export function LinkRow({
+  href,
+  icon: Icon,
+  label,
+  count,
+  card = false,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  count?: number;
+  card?: boolean;
+}) {
   return (
-    <Link href={href} className={`press flex min-h-14 items-center gap-3 px-4 ${card ? "rounded-card bg-bg shadow-card" : "border-b border-line last:border-b-0"}`}>
+    <Link
+      href={href}
+      className={`press flex min-h-14 items-center gap-3 px-4 ${card ? "rounded-card bg-bg shadow-card" : "border-b border-line last:border-b-0"}`}
+    >
       <Icon aria-hidden size={18} className="shrink-0 text-brand-ink" />
       <span className="min-w-0 flex-1 font-semibold">{label}</span>
       {count !== undefined && <span className="text-small tabular-nums text-ink-2">{count}</span>}
@@ -149,7 +191,19 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 /** Flow header: ✕ or ← on the left, centred title, optional step counter (skeleton B). */
-export function FlowHeader({ href, icon = "←", label, title, right }: { href: string; icon?: "←" | "✕"; label: string; title?: string; right?: ReactNode }) {
+export function FlowHeader({
+  href,
+  icon = "←",
+  label,
+  title,
+  right,
+}: {
+  href: string;
+  icon?: "←" | "✕";
+  label: string;
+  title?: string;
+  right?: ReactNode;
+}) {
   return (
     <header className="grid min-h-14 grid-cols-[48px_1fr_48px] items-center">
       <Link href={href} aria-label={label} className="press flex h-12 w-12 items-center justify-center rounded-full bg-bg shadow-card">
@@ -214,7 +268,17 @@ export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; ti
 }
 
 /** Segmented control as links (server-friendly): e.g. History tabs. */
-export function SegmentedLinks({ items, current, label, keepScroll = false }: { items: { key: string; href: string; label: string }[]; current: string; label?: string; keepScroll?: boolean }) {
+export function SegmentedLinks({
+  items,
+  current,
+  label,
+  keepScroll = false,
+}: {
+  items: { key: string; href: string; label: string }[];
+  current: string;
+  label?: string;
+  keepScroll?: boolean;
+}) {
   return (
     <nav aria-label={label} className="flex gap-1 rounded-full bg-fill p-1">
       {items.map((i) => (

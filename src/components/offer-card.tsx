@@ -51,7 +51,9 @@ export function OfferCard({
         <div className="min-w-0 flex-1">
           <p className="truncate text-title font-semibold">{person.name}</p>
           <p className="mt-0.5 flex flex-wrap gap-1">
-            <span className={`rounded-full px-1.5 py-0.5 text-tiny font-bold ${person.verified ? "bg-held-bg text-held" : "bg-warn-bg text-warn"}`}>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-tiny font-bold ${person.verified ? "bg-held-bg text-held" : "bg-warn-bg text-warn"}`}
+            >
               {person.verified ? t("kyc.badgeVerified") : t("kyc.badgeUnverified")}
             </span>
           </p>
@@ -67,8 +69,12 @@ export function OfferCard({
           </p>
         </div>
       </div>
-      {organization && <Link href={`/orgs/${organization.id}`} className="text-small font-semibold text-brand-ink">{t("org.payee", { name: organization.name })}</Link>}
-      {note && <p className="rounded-input bg-fill p-2.5 text-body text-ink">“{note}”</p>}
+      {organization && (
+        <Link href={`/orgs/${organization.id}`} className="text-small font-semibold text-brand-ink">
+          {t("org.payee", { name: organization.name })}
+        </Link>
+      )}
+      {note && <p className="rounded-input bg-fill p-2.5 text-body text-ink [text-indent:-0.42em]">“{note}”</p>}
       {href && (
         <Link href={href} className="flex min-h-10 items-center gap-1 self-start text-small font-semibold text-brand-ink">
           {t("care.viewApplicant")} <ChevronRight aria-hidden size={16} />

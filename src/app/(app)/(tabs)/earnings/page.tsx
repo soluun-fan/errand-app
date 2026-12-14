@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Note, btn, pageTitle } from "@/components/ui";
+import { Note, btn, codeText, pageTitle } from "@/components/ui";
 import { CategoryIcon } from "@/components/category-icon";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { ConfirmSheet } from "@/components/sheet";
@@ -77,8 +77,10 @@ export default async function EarningsPage() {
             {t(w.status === "sent" ? "earnings.sentAt" : "earnings.failedAt", { time: fmtDateTime(w.decidedAt, locale) })}
           </span>
         )}
-        <span className="block break-words">{w.reference}</span>
-        {w.bankReference && <span className="block break-words">{t("earnings.bankReference", { reference: w.bankReference })}</span>}
+        <span className={`${codeText} block break-words`}>{w.reference}</span>
+        {w.bankReference && (
+          <span className={`${codeText} block break-words`}>{t("earnings.bankReference", { reference: w.bankReference })}</span>
+        )}
       </details>
     </div>
   );

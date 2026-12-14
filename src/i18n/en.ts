@@ -1671,7 +1671,7 @@ export const en = {
     allHelpers: "Everyone who can take jobs ({n})",
     via: { id: "ID checked", test: "Test button", none: "Never checked" },
     jobsDone: "{n} jobs",
-    revoke: "Switch off helper access",
+    revoke: "Switch off access",
     computerOn: "Allow computer",
     computerOff: "Computer ✓ (turn off)",
     revokeTitle: "Switch off {name}'s helper access?",
@@ -2669,7 +2669,7 @@ export const en = {
     account: "Account",
     amount: "Amount",
     reference: "Reference",
-    sent: "Record completed bank transfer",
+    sent: "Mark transfer as sent",
     recordSent: "Record transfer",
     sentBody:
       "Record {amount} sent to {bank} account {account} only after the bank confirms completion. This action updates our records; it does not initiate a transfer.",

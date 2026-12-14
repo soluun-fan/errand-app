@@ -92,3 +92,16 @@ One CTA · empty/loading(skeleton)/error states · works at 320px and 130% text 
 - Map (2026-11-24): MapLibre + OpenFreeMap, restyled Google-Maps-like in `src/lib/map-style.ts`; markers, blue dot, locate button and credit folding in `src/components/map-ui.tsx`. Pins: red = the task's place / drop-off, dark = pickup; helper = green circle; route = solid `route` blue with a white edge. Flat and north-up.
 - UX pass (2026-11-24): icons inline with text use `<Ico as={Phone} />` (`src/components/icon.tsx`); no emoji anywhere in the UI (push notification titles may keep them). Plain cards never have a border (`bg-bg shadow-card`); a 2px orange border means *selected* or *your turn* (TodoCard, price offers). Location strip: amber + Retry when failing, green while shared. Long lists show the newest few and fold the rest under "See all" (`<details>`); task history is grouped by day (`TimelineList`). Live notes (on the way / late / "are you there?") sit right under the helper card, not at the bottom. Purchases default to "buy it for me, paid back by receipt".
 - Even grids (2026-11-24): category tiles come in two groups everywhere (Home and the landing page) — everyday work `everydayGridClass` (3 across on phones, 5 on wider screens: 10 kinds = 2 full rows) and licensed work `licensedGridClass` (one row of 3). Every tile is centred (2026-11-26, owner liked the earlier landing page): icon on top, name and "from" price under it. Phones show 6 + a "N more" button (`ExpandableGrid`); wider screens show all. The landing page's dark bottom bar ("Нэг хүсэлт бичихэд…" + Хүсэлт бичих) shows on computers too, not only phones. Swipe rows (this season) line up with the 20 px page edge and become one even row (`auto-fit`) on wider screens. Section titles: 18 px / 24 px bold everywhere. The landing page uses the same 20 px side margin as the app. Maps keep their canvas sized to the box (`ResizeObserver`). The helper's location strip sits under the top bar.
+
+## Polish rules (2026-12-14)
+
+From the owner's 17 design-polish tips. Already true before: one warm grey hue for every neutral, no thin or under-12 px text, CSS-only motion, nothing scrolls sideways (the audit checks).
+- **Focus ring:** never `outline-none` on its own. A box that hides its input's outline shows one on the box: `focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-ink` (search boxes do).
+- **Codes** (handover, sign-in, bank references): `codeText` from `ui.tsx` — monospace with slashed zero, because Onest has none and 0 must not pass for the letter О.
+- **Sheets** slide in opaque; only the backdrop fades (fading the panel let the page's text show through).
+- **Gradients:** eased stops (`.scrim-up`), not a straight two-colour ramp.
+- **Shadows on orange** are tinted: `shadow-brand`, never the grey `shadow-float`.
+- **Quotes** hang: the opening mark sits in the padding (`[text-indent:-0.42em]`), so the text lines up.
+- **Tall screens and maps** use `svh` (stable when the phone's address bar moves), not `vh`/`dvh`.
+- **Buttons on one line:** the screenshot audit reports `wrapped-button`; shorten the label or give the button the full width.
+- **Link previews:** `src/app/opengraph-image.tsx` (generated) + Open Graph / Twitter tags in the root layout; set `NEXT_PUBLIC_SITE_URL` when a custom domain is added.

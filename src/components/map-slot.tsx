@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
  * (docs/decisions.md), so this draws a neutral, clearly decorative street pattern — no fake
  * helper positions, no fake ETA. Overlays (location pill, buttons) are passed as children.
  */
-export function MapSlot({ children, className = "h-[38vh] min-h-56" }: { children?: ReactNode; className?: string }) {
+export function MapSlot({ children, className = "h-[38svh] min-h-56" }: { children?: ReactNode; className?: string }) {
   return (
     <div className={`relative overflow-hidden bg-map-ground ${className}`}>
       <svg aria-hidden className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 400 300">
@@ -27,7 +27,10 @@ export function MapSlot({ children, className = "h-[38vh] min-h-56" }: { childre
           <path d="M260 0 V300" />
         </g>
       </svg>
-      <span aria-hidden className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white bg-ink shadow-float" />
+      <span
+        aria-hidden
+        className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-white bg-ink shadow-float"
+      />
       {children}
     </div>
   );

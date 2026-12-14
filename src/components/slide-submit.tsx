@@ -72,7 +72,7 @@ export function SlideSubmit({ label }: { label: string }) {
           if (e.detail > 0 && !slid.current) e.preventDefault();
         }}
         style={{ transform: `translateX(${x}px)`, touchAction: "none" }}
-        className={`relative flex h-14 w-14 flex-none items-center justify-center rounded-full bg-brand text-white shadow-float ${dragging ? "" : "transition-transform duration-200"}`}
+        className={`relative flex h-14 w-14 flex-none items-center justify-center rounded-full bg-brand text-white shadow-brand ${dragging ? "" : "transition-transform duration-200"}`}
       >
         {pending ? <LoaderCircle aria-hidden size={24} className="animate-spin" /> : <ChevronsRight aria-hidden size={26} />}
       </button>

@@ -91,19 +91,20 @@ export default async function OpsHelpersPage() {
                     {t("ops.jobsDone", { n: h.jobs })}
                   </span>
                 </span>
-                <span className="flex items-center gap-1">
+                {/* buttons keep their label on one line; on a narrow phone the second one moves down (polish 2026-12-14) */}
+                <span className="flex flex-wrap items-center gap-x-1">
                   {/* Ops decides who may work from a computer (2026-11-27): phone check skipped, notifications + location still needed */}
                   <InlineAction
                     action={setComputerAction}
                     fields={{ userId: h.userId, allowed: h.desktopOk ? "0" : "1" }}
                     label={h.desktopOk ? t("ops.computerOff") : t("ops.computerOn")}
-                    className={`${btn.text} min-h-11 text-small ${h.desktopOk ? "text-held" : "text-ink-2"}`}
+                    className={`${btn.text} min-h-11 whitespace-nowrap text-small ${h.desktopOk ? "text-held" : "text-ink-2"}`}
                   />
                   <ConfirmSheet
                     action={revokeHelperAction}
                     fields={{ userId: h.userId }}
                     trigger={t("ops.revoke")}
-                    triggerClass={`${btn.text} min-h-11 text-small text-danger`}
+                    triggerClass={`${btn.text} min-h-11 whitespace-nowrap text-small text-danger`}
                     title={t("ops.revokeTitle", { name: h.name })}
                     body={t("ops.revokeBody")}
                     confirmLabel={t("ops.revoke")}

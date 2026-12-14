@@ -4,6 +4,7 @@ import { I18nProvider } from "@/i18n/client";
 import { getLocale, getT } from "@/i18n/server";
 import "./globals.css";
 import { APP_NAME } from "@/lib/brand";
+import { siteUrl } from "@/lib/site-url";
 import { ErrorReporter } from "@/components/error-reporter";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -14,7 +15,17 @@ const onest = Onest({ variable: "--font-onest", subsets: ["latin", "cyrillic", "
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   // each page sets its own title (src/lib/page-title.ts); the tab reads "Profile · Guigere"
-  return { title: { default: APP_NAME, template: `%s · ${APP_NAME}` }, description: t("common.description") };
+  const locale = await getLocale();
+  const description = t("common.description");
+  // link previews (polish 2026-12-14): the share card uses the generated opengraph-image
+  return {
+    metadataBase: siteUrl(),
+    title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+    description,
+    applicationName: APP_NAME,
+    openGraph: { type: "website", siteName: APP_NAME, title: APP_NAME, description, locale: locale === "mn" ? "mn_MN" : "en_GB" },
+    twitter: { card: "summary_large_image", title: APP_NAME, description },
+  };
 }
 
 export const viewport: Viewport = {

@@ -55,7 +55,7 @@ test("Ops lets a helper work from a computer: the phone step is done, the other 
   const o = await ops.newPage();
   await o.goto("/ops/helpers");
   const row = o.getByRole("listitem").filter({ has: o.getByText(NAMES.bat, { exact: true }) }).last();
-  await row.getByRole("button", { name: "Компьютерээс ажиллуулах" }).click();
+  await row.getByRole("button", { name: "Компьютер зөвшөөрөх" }).click();
   await expect(row.getByRole("button", { name: /Компьютер ✓/ })).toBeVisible();
   await ops.close();
 

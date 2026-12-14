@@ -143,10 +143,10 @@ test("Ops switches off a helper nobody checked", async ({ browser }) => {
     await o.goto("/ops/helpers");
     const row = o.getByRole("listitem").filter({ hasText: NAMES.solongo });
     await expect(row.getByText("Тест товчоор")).toBeVisible();
-    await row.getByRole("button", { name: "Туслагч эрхийг хаах" }).click();
+    await row.getByRole("button", { name: "Эрхийг хаах" }).click();
     const sheet = o.getByRole("dialog");
     await sheet.getByRole("textbox").fill("Тест бүртгэл");
-    await sheet.getByRole("button", { name: "Туслагч эрхийг хаах" }).click();
+    await sheet.getByRole("button", { name: "Эрхийг хаах" }).click();
     await expect(o.getByRole("listitem").filter({ hasText: NAMES.solongo })).toHaveCount(0);
     await expect
       .poll(async () => {
